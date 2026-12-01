@@ -306,6 +306,8 @@ const loadError = ref('')
 /** 跨 ttb 方向切换重建引擎期间显示加载态 */
 const switching = ref(false)
 const epubAreaEl = ref<HTMLElement | null>(null)
+/** 阅读区外壳：纵向采样取它——图片型 ttb 不建 rendition，canvas 在 VerticalScrollView 里，epub-area 内无内容 */
+const pageAreaEl = ref<HTMLElement | null>(null)
 /** 根元素 ref：pageCurl 的 container（.reader-view 已是 position: relative） */
 const rootEl = ref<HTMLElement | null>(null)
 
@@ -1639,9 +1641,11 @@ function onKeydown(e: KeyboardEvent) {
   if (e.ctrlKey && e.altKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
     e.preventDefault()
     sampleReaderSharpness({
-      container: epubAreaEl.value,
+      // 纵向：canvas 在 .page-area 内的滚动视图里（epub-area 为空壳）；横向：引擎渲染在 epub-area 内
+      container: isVertical.value ? pageAreaEl.value : epubAreaEl.value,
       zoomMode: isImageLayout.value ? 'epub-image' : 'epub-text',
-      doublePage: store.spread === 'always',
+      // 纵向强制单列，不存在跨页组
+      doublePage: isVertical.value ? false : store.spread === 'always',
     })
     return
   }
