@@ -214,7 +214,6 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
 import type { Contents } from 'epubjs'
 import { useEpubReaderStore } from '../stores/epubReader'
 import { useLibraryStore } from '../stores/library'
@@ -233,15 +232,14 @@ import {
 } from '../services/turnPolicy'
 import { cancelTurnCurl, isTurnCurlActive, playTurnCurl } from '../services/turnAnimator'
 import { attachTurnCover, doubleRaf, removeTurnCover } from '../services/turnCover'
-import { appLocale, t } from '../i18n'
+import { t } from '../i18n'
 import { localizeError } from '../i18n/errors'
-import { compareTitles } from '../services/libraryList'
 import type { Direction } from '../../shared/types'
 import VerticalScrollView from '../components/reader/VerticalScrollView.vue'
 import AiTranslationLayer from '../components/reader/AiTranslationLayer.vue'
 import AiReaderMenu from '../components/reader/AiReaderMenu.vue'
-import { useAiNotice } from '../components/reader/useAiNotice'
-import { useSettingsStore } from '../stores/settings'
+import { useAiReaderControls } from '../components/reader/useAiReaderControls'
+import { useReaderBookNavigation } from '../components/reader/useReaderBookNavigation'
 import { useAiTranslationStore } from '../stores/aiTranslation'
 import { createEpubImageSource } from '../services/epubVertical'
 import type { VerticalPageSource, VerticalSizing } from '../services/verticalLayout'
@@ -256,12 +254,12 @@ const isDev = import.meta.env?.DEV === true
 
 const props = defineProps<{ bookId: number }>()
 
-const route = useRoute()
-const router = useRouter()
 const store = useEpubReaderStore()
 const library = useLibraryStore()
-const settingsStore = useSettingsStore()
 const ai = useAiTranslationStore()
+const { prevBookId, nextBookId, switchBook, goBack } = useReaderBookNavigation(
+  computed(() => store.bookId)
+)
 
 const barsVisible = ref(false)
 let hideTimer: ReturnType<typeof setTimeout> | null = null
@@ -326,19 +324,23 @@ const bookTitle = computed(
 )
 
 // —— AI 框选翻译：仅图片型纵向（页边界稳定，可复用 PDF 的归一化坐标与覆盖层） ——
-/** AI 可用 = 总开关开启且选中了有效的模型配置 */
-const aiReady = computed(() => {
-  const settings = settingsStore.settings.ai
-  return settings.enabled && settings.providers.some((p) => p.id === settings.activeProviderId)
+const {
+  aiReady,
+  hasAiRecords,
+  aiMenuRef,
+  aiNotice,
+  showAiNotice,
+  toggleAiSelect,
+  onAiButton,
+  onAiHideAll,
+  onAiCollapseAll,
+  onAiExpandAll,
+} = useAiReaderControls({
+  enterSelectionUi: () => enterAiSelectUi(),
+  exitSelectionUi: () => exitAiSelectUi(),
 })
-const hasAiRecords = computed(() => ai.records.length > 0)
 /** 覆盖层书名：AI 未启用时传空（不挂覆盖层） */
 const aiBookTitle = computed(() => (aiReady.value ? bookTitle.value : ''))
-/** 下拉组件句柄：进选词前需要强制收起已展开的菜单 */
-const aiMenuRef = ref<InstanceType<typeof AiReaderMenu> | null>(null)
-
-/** 底部提示胶囊：选词提示与「未启用」提示共用，自动淡出 */
-const { text: aiNotice, show: showAiNotice, clear: clearAiNotice } = useAiNotice()
 
 /** AI 选词期间抑制工具栏：框选需要完整画面，这段时间任何唤出请求都丢弃 */
 let barsSuppressedByAi = false
@@ -347,49 +349,6 @@ let barsSuppressedByAi = false
 function openAiTip(anchor: HTMLElement) {
   openTipAt(anchor, t('ai.readerHint'))
 }
-
-/** 进入 / 退出选词：进入即隐藏工具栏（选词期间不可唤出），退出后保持隐藏 */
-function toggleAiSelect(): void {
-  if (ai.selecting) {
-    ai.endSelect()
-    return
-  }
-  ai.beginSelect()
-  enterAiSelectUi()
-  showAiNotice(t('ai.selectHint'))
-}
-
-/** 按钮不做真 disabled：禁用态下需要能弹出「去配置」提示 */
-function onAiButton(): void {
-  if (!aiReady.value) {
-    showAiNotice(t('ai.disabledTip'))
-    return
-  }
-  toggleAiSelect()
-}
-
-function onAiHideAll(): void {
-  ai.hideAll()
-}
-
-function onAiCollapseAll(): void {
-  void ai.collapseAll()
-}
-
-function onAiExpandAll(): void {
-  void ai.expandAll()
-}
-
-// 退出选词（再次点按钮 / Esc / 框选完成）统一收起提示并解除工具栏抑制（保持隐藏）
-watch(
-  () => ai.selecting,
-  (on) => {
-    if (!on) {
-      clearAiNotice()
-      exitAiSelectUi()
-    }
-  }
-)
 
 /** 立即隐藏并清掉隐藏计时（选词进/出共用） */
 function hideBarsNow(): void {
@@ -660,46 +619,6 @@ function unbindRenditionEvents() {
   r.off('keydown', onFrameKeydown)
   r.off('mousemove', onFrameMousemove)
   r.off('rendered', onFrameRendered)
-}
-
-// —— 上一本 / 下一本：与 PDF 阅读器同规则（主页=未分组按排序偏好，合集内=名称升序）——
-const contextBooks = computed(() => {
-  const cid = route.query.cid
-  if (typeof cid === 'string' && cid) {
-    return [...library.books]
-      .filter((b) => b.collectionId === Number(cid))
-      .sort((a, b) => compareTitles(a.title, b.title, appLocale.value))
-  }
-  return library.filteredBooks.filter((b) => !b.collectionId)
-})
-
-const contextIndex = computed(() =>
-  store.bookId == null ? -1 : contextBooks.value.findIndex((b) => b.id === store.bookId)
-)
-
-const prevBookId = computed(() => {
-  const i = contextIndex.value
-  return i > 0 ? contextBooks.value[i - 1].id : null
-})
-
-const nextBookId = computed(() => {
-  const i = contextIndex.value
-  return i >= 0 && i < contextBooks.value.length - 1 ? contextBooks.value[i + 1].id : null
-})
-
-function switchBook(delta: 1 | -1) {
-  const id = delta === 1 ? nextBookId.value : prevBookId.value
-  if (id == null) return
-  router.push({ name: 'reader', params: { bookId: id }, query: { ...route.query } })
-}
-
-function goBack() {
-  const cid = route.query.cid
-  if (typeof cid === 'string' && cid) {
-    router.push({ path: '/', query: { collection: cid } })
-  } else {
-    router.push('/')
-  }
 }
 
 function onHotzoneClick(side: 'left' | 'right') {

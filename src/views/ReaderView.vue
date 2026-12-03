@@ -182,7 +182,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import type { Direction, ZoomMode } from '../../shared/types'
 import { useReaderStore } from '../stores/reader'
 import { useLibraryStore } from '../stores/library'
@@ -220,10 +220,10 @@ import {
 import EpubReaderView from './EpubReaderView.vue'
 import AiTranslationLayer from '../components/reader/AiTranslationLayer.vue'
 import AiReaderMenu from '../components/reader/AiReaderMenu.vue'
-import { useAiNotice } from '../components/reader/useAiNotice'
-import { appLocale, t } from '../i18n'
+import { useAiReaderControls } from '../components/reader/useAiReaderControls'
+import { useReaderBookNavigation } from '../components/reader/useReaderBookNavigation'
+import { t } from '../i18n'
 import { localizeError } from '../i18n/errors'
-import { compareTitles } from '../services/libraryList'
 import { useAiTranslationStore } from '../stores/aiTranslation'
 import {
   exitFullscreen,
@@ -244,11 +244,13 @@ import { sampleReaderSharpness } from '../services/sharpnessProbe'
 import { runPixelProbe, styleVariant, type PixelVariant } from '../services/pixelProbe'
 
 const route = useRoute()
-const router = useRouter()
 const reader = useReaderStore()
 const library = useLibraryStore()
 const settingsStore = useSettingsStore()
 const ai = useAiTranslationStore()
+const { prevBookId, nextBookId, switchBook, goBack } = useReaderBookNavigation(
+  computed(() => reader.bookId)
+)
 
 /** DEV 构建标记：清晰度诊断面板只在开发模式渲染（正式构建只写主进程日志） */
 const isDev = import.meta.env?.DEV === true
@@ -325,53 +327,23 @@ watch(barsVisible, (visible) => {
   if (!visible) closeTip()
 })
 
-// —— AI 框选翻译：仅横向单/双页；状态全在 store，视图只负责入口与交互隔离 ——
-/** AI 可用 = 总开关开启且选中了有效的模型配置 */
-const aiReady = computed(() => {
-  const settings = settingsStore.settings.ai
-  return (
-    settings.enabled &&
-    settings.providers.some((p) => p.id === settings.activeProviderId)
-  )
+// —— AI 框选翻译：共享入口与生命周期；翻页中的覆盖层门控仍由本视图管理 ——
+const {
+  aiReady,
+  hasAiRecords,
+  aiMenuRef,
+  aiNotice,
+  showAiNotice,
+  clearAiNotice,
+  toggleAiSelect,
+  onAiButton,
+  onAiHideAll,
+  onAiCollapseAll,
+  onAiExpandAll,
+} = useAiReaderControls({
+  enterSelectionUi: () => enterAiSelectUi(),
+  exitSelectionUi: () => exitAiSelectUi(),
 })
-const hasAiRecords = computed(() => ai.records.length > 0)
-
-/** 下拉组件句柄：进选词前需要强制收起已展开的菜单 */
-const aiMenuRef = ref<InstanceType<typeof AiReaderMenu> | null>(null)
-
-/** 底部提示胶囊：选词提示与「未启用」提示共用，自动淡出 */
-const { text: aiNotice, show: showAiNotice, clear: clearAiNotice } = useAiNotice()
-
-// 退出选词（再次点按钮 / Esc / 框选完成）统一收起提示并解除工具栏抑制（保持隐藏）
-watch(
-  () => ai.selecting,
-  (on) => {
-    if (!on) {
-      clearAiNotice()
-      exitAiSelectUi()
-    }
-  }
-)
-
-/** 进入 / 退出选词：进入即隐藏工具栏（选词期间不可唤出），退出后保持隐藏 */
-function toggleAiSelect(): void {
-  if (ai.selecting) {
-    ai.endSelect()
-    return
-  }
-  ai.beginSelect()
-  enterAiSelectUi()
-  showAiNotice(t('ai.selectHint'))
-}
-
-/** 按钮不做真 disabled：禁用态下需要能弹出「去配置」提示 */
-function onAiButton(): void {
-  if (!aiReady.value) {
-    showAiNotice(t('ai.disabledTip'))
-    return
-  }
-  toggleAiSelect()
-}
 
 // —— 动作下拉：弹层与关闭路径由 AiReaderMenu 自管，视图只接动作与顶栏 pin ——
 /** 展开期间顶栏常显：鼠标在触发器上移动会反复触发 showBarsTemporarily，只清计时器不够 */
@@ -382,18 +354,6 @@ function onAiMenuOpen(): void {
 /** 所有关闭路径（选动作 / 点外部 / Esc）都汇到这里，解除 pin 并恢复自动隐藏 */
 function onAiMenuClose(): void {
   unpinBars()
-}
-
-function onAiHideAll(): void {
-  ai.hideAll()
-}
-
-function onAiCollapseAll(): void {
-  void ai.collapseAll()
-}
-
-function onAiExpandAll(): void {
-  void ai.expandAll()
 }
 
 /**
@@ -700,40 +660,6 @@ onBeforeUnmount(() => {
   ai.reset(null) // 作废在途翻译：离开阅读页后返回的结果不再渲染
   reader.close()
 })
-
-// —— 上一本 / 下一本：沿打开时的书单顺序切换 ——
-// 主页打开 = 未分组书按文库排序偏好（与主页网格一致，含搜索过滤）；
-// 合集内打开 = 该合集的书按名称升序（与合集视图一致）
-const contextBooks = computed(() => {
-  const cid = route.query.cid
-  if (typeof cid === 'string' && cid) {
-    return [...library.books]
-      .filter((b) => b.collectionId === Number(cid))
-      .sort((a, b) => compareTitles(a.title, b.title, appLocale.value))
-  }
-  return library.filteredBooks.filter((b) => !b.collectionId)
-})
-
-const contextIndex = computed(() =>
-  reader.bookId == null ? -1 : contextBooks.value.findIndex((b) => b.id === reader.bookId)
-)
-
-const prevBookId = computed(() => {
-  const i = contextIndex.value
-  return i > 0 ? contextBooks.value[i - 1].id : null
-})
-
-const nextBookId = computed(() => {
-  const i = contextIndex.value
-  return i >= 0 && i < contextBooks.value.length - 1 ? contextBooks.value[i + 1].id : null
-})
-
-function switchBook(delta: 1 | -1) {
-  const id = delta === 1 ? nextBookId.value : prevBookId.value
-  if (id == null) return
-  // 保留 query（cid）：切换后「返回」仍能回到原合集；当前书进度由 openBook 里的 close 落盘
-  router.push({ name: 'reader', params: { bookId: id }, query: { ...route.query } })
-}
 
 // 监听显示页序列而非 currentIndex：模式/方向切换可能保持索引不变，但 displayOrder 已变；
 // 是否翻页以 store 的 navCount 判定（仅 goTo 递增），避免把页组重排误判为翻页
@@ -1305,16 +1231,6 @@ async function prefetchNeighbors(doc: PageDocument, token: number): Promise<void
     }
     if (token !== prefetchSeq) return
     putToCache(bookId, page, sig, offscreen)
-  }
-}
-
-function goBack() {
-  // 从合集视图进入时携带 ?cid=<id>：返回到该合集视图而非主页
-  const cid = route.query.cid
-  if (typeof cid === 'string' && cid) {
-    router.push({ path: '/', query: { collection: cid } })
-  } else {
-    router.push('/')
   }
 }
 

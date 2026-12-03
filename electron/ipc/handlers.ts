@@ -1,7 +1,7 @@
 // IPC 通道集中注册
 // 对应设计文档 §6.2 / §6.3
 
-import { BrowserWindow, dialog, ipcMain, screen, shell, type IpcMainInvokeEvent } from 'electron'
+import { BrowserWindow, dialog, ipcMain, screen, shell } from 'electron'
 import { libraryService } from '../services/libraryService'
 import { collectionsRepo, toCollection } from '../db/repos/collectionsRepo'
 import { getCoverUrl, saveCover, removeCover } from '../services/coverService'
@@ -9,112 +9,25 @@ import { computeShotSize } from '../services/captureShot'
 import * as logger from '../services/logger'
 import { booksRepo } from '../db/repos/booksRepo'
 import { progressRepo } from '../db/repos/progressRepo'
-import { settingsRepo } from '../db/repos/settingsRepo'
-import { settingsService } from '../services/settingsService'
-import { statsService } from '../services/statsService'
-import { aiService } from '../services/aiService'
-import { updaterService } from '../services/updaterService'
 import { getBookFilesFilterName } from '../services/appLocale'
 import fs from 'node:fs'
+import { wrap, wrapAsync } from './handlerResult'
+import { registerSystemHandlers } from './systemHandlers'
 import {
-  fail,
   ok,
-  AI_PROTOCOLS,
-  AI_TARGET_LANGS,
-  LOCALE_PREFERENCES,
-  type AiProviderConfig,
-  type AiSettings,
-  type AiTargetLang,
-  type AiTranslatePayload,
-  type AiTranslationInput,
   type AppError,
   type CaptureRegionRect,
-  type Direction,
   type LibraryChangedPayload,
   type LibraryRemoveResult,
   type ReadingProgress,
-  type Result,
-  type Settings,
 } from '../../shared/types'
-
-/** 统一包裹 handler：抹掉 IpcMainInvokeEvent 首参，捕获异常并转换为 Result<T> */
-function wrap<Args extends unknown[], T>(
-  fn: (...args: Args) => T
-): (event: IpcMainInvokeEvent, ...args: Args) => Result<T> {
-  return (_event: IpcMainInvokeEvent, ...args: Args) => {
-    try {
-      return ok(fn(...args))
-    } catch (e) {
-      const err = e as AppError & Error
-      if (err && typeof (err as AppError).code === 'string') {
-        return fail((err as AppError).code, err.message)
-      }
-      return fail('UNKNOWN', err?.message ?? String(e))
-    }
-  }
-}
-
-/** 同 wrap，但业务函数为异步（updater 等网络业务）；错误转换逻辑与 wrap 保持一致 */
-function wrapAsync<Args extends unknown[], T>(
-  fn: (...args: Args) => Promise<T>
-): (event: IpcMainInvokeEvent, ...args: Args) => Promise<Result<T>> {
-  return async (_event: IpcMainInvokeEvent, ...args: Args) => {
-    try {
-      return ok(await fn(...args))
-    } catch (e) {
-      const err = e as AppError & Error
-      if (err && typeof (err as AppError).code === 'string') {
-        return fail((err as AppError).code, err.message)
-      }
-      return fail('UNKNOWN', err?.message ?? String(e))
-    }
-  }
-}
 
 function notifyLibraryChanged(win: BrowserWindow | null, payload: LibraryChangedPayload) {
   win?.webContents.send('library:changed', payload)
 }
 
-/** 阅读方向白名单：Direction 是字面量联合无运行期值，校验需本地数组 */
-const VALID_DIRECTIONS: Direction[] = ['ltr', 'rtl', 'ttb']
-
-/**
- * settings.ai 结构校验：先挡形状错误，再交给 settingsService 内的 normalizeAiSettings 归一。
- * 只校验形状与协议前缀，不做可达性探测（可达性由配置页「测试连接」负责）。
- */
-function assertAiPartial(raw: unknown): void {
-  const ai = (raw && typeof raw === 'object' ? raw : {}) as Partial<AiSettings>
-  if (typeof ai.enabled !== 'boolean') {
-    throw { code: 'INVALID_PARAMS', message: 'ai.enabled 取值无效' } as AppError
-  }
-  if (!AI_TARGET_LANGS.includes(ai.targetLang as AiTargetLang)) {
-    throw { code: 'INVALID_PARAMS', message: 'ai.targetLang 取值无效' } as AppError
-  }
-  if (!Array.isArray(ai.providers)) {
-    throw { code: 'INVALID_PARAMS', message: 'ai.providers 取值无效' } as AppError
-  }
-  for (const item of ai.providers) {
-    const p = (item && typeof item === 'object' ? item : {}) as Partial<AiProviderConfig>
-    if (typeof p.baseUrl !== 'string' || !/^https?:\/\//.test(p.baseUrl)) {
-      throw { code: 'INVALID_PARAMS', message: '配置地址必须以 http:// 或 https:// 开头' } as AppError
-    }
-    // 协议白名单：写入口严格拦截，读路径由 normalizeAiSettings 回退 openai
-    if (!(AI_PROTOCOLS as readonly string[]).includes(p.protocol as string)) {
-      throw { code: 'INVALID_PARAMS', message: '配置接口协议取值无效' } as AppError
-    }
-    if (typeof p.apiKey !== 'string') {
-      throw { code: 'INVALID_PARAMS', message: '配置 API Key 必须是字符串' } as AppError
-    }
-    if (typeof p.model !== 'string') {
-      throw { code: 'INVALID_PARAMS', message: '配置模型名必须是字符串' } as AppError
-    }
-    if (typeof p.name !== 'string') {
-      throw { code: 'INVALID_PARAMS', message: '配置名称必须是字符串' } as AppError
-    }
-  }
-}
-
 export function registerIpcHandlers(getWin: () => BrowserWindow | null): void {
+  registerSystemHandlers()
   ipcMain.handle('dialog:pickBookFiles', async () => {
     const win = getWin()
     if (!win) return ok(null)
@@ -278,61 +191,6 @@ export function registerIpcHandlers(getWin: () => BrowserWindow | null): void {
       }
     )
   )
-
-  ipcMain.handle('settings:all', wrap(() => settingsRepo.getAll()))
-
-  ipcMain.handle(
-    'settings:patch',
-    wrap((partial: Partial<Settings>) => {
-      // locale 白名单校验：阻止持久化脏值导致渲染层词典查找失败
-      if (partial.locale !== undefined && !LOCALE_PREFERENCES.includes(partial.locale)) {
-        throw { code: 'INVALID_PARAMS', message: 'locale 取值无效' } as AppError
-      }
-      // 方向白名单：EPUB 侧会把非法方向静默归一成 ltr，写库前拦掉更可控
-      if (
-        partial.defaultDirection !== undefined &&
-        !VALID_DIRECTIONS.includes(partial.defaultDirection)
-      ) {
-        throw { code: 'INVALID_PARAMS', message: 'defaultDirection 取值无效' } as AppError
-      }
-      // AI 配置：形状非法直接拒收，合法则归一化（activeProviderId 悬空会回退为 null）
-      if (partial.ai !== undefined) assertAiPartial(partial.ai)
-      // 方向变更的零进度书同步在 service 内与设置写入同事务完成
-      return settingsService.patch(partial)
-    })
-  )
-
-  // AI 框选翻译：translate / test 会外发请求（仅由用户动作触发），其余只读写本地库
-  ipcMain.handle('ai:translate', wrapAsync((payload: AiTranslatePayload) => aiService.translate(payload)))
-
-  ipcMain.handle(
-    'ai:test',
-    wrapAsync(({ provider }: { provider: AiProviderConfig }) => aiService.test(provider))
-  )
-
-  ipcMain.handle('ai:list', wrap(({ bookId }: { bookId: number }) => aiService.list(bookId)))
-
-  ipcMain.handle('ai:save', wrap((input: AiTranslationInput) => aiService.save(input)))
-
-  ipcMain.handle('ai:remove', wrap(({ id }: { id: number }) => aiService.remove(id)))
-
-  ipcMain.handle(
-    'stats:addTime',
-    wrap((payload: { bookId: number; day: string; deltaMs: number }) => {
-      statsService.addTime(payload)
-    })
-  )
-
-  ipcMain.handle('stats:summary', wrap(({ days }: { days: number }) => statsService.summary(days)))
-
-  // 应用内更新（仅由用户在设置页点击触发，网络边界见《软件更新功能设计方案》§3.2）
-  ipcMain.handle('updater:status', wrap(() => updaterService.getStatus()))
-
-  ipcMain.handle('updater:check', wrapAsync(() => updaterService.checkForUpdates()))
-
-  ipcMain.handle('updater:download', wrapAsync(() => updaterService.downloadUpdate()))
-
-  ipcMain.handle('updater:install', wrap(() => updaterService.quitAndInstall()))
 
   ipcMain.handle(
     'log:write',
