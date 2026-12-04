@@ -1,0 +1,118 @@
+import { ref } from 'vue'
+import { useRouter } from 'vue-router'
+import type { Book } from '../../../../shared/types'
+import { ipc } from '../../../shared/ipc/ipc'
+import { enqueueCovers, removeFromQueue } from '../services/coverQueue'
+import { useLibraryStore } from '../stores/library'
+
+import { t, tp } from '../../../shared/i18n/index'
+
+import { type Ref } from 'vue'
+export function useLibraryBookActions(activeCollectionId: Ref<number | null>, showToast: (message: string) => void) {
+  const library = useLibraryStore()
+  const router = useRouter()
+
+  // —— 导入（主页导入到未分组；合集视图内导入直接归属当前合集） ——
+  async function onImportFiles() {
+    const paths = await ipc.dialog.pickBookFiles()
+    if (paths && paths.length) await importAndReport(paths, activeCollectionId.value)
+  }
+
+  async function onImportFolder() {
+    const dir = await ipc.dialog.pickFolder()
+    if (dir) await importAndReport([dir], activeCollectionId.value)
+  }
+
+  async function importAndReport(paths: string[], collectionId: number | null = null) {
+    const result = await library.importPaths(paths, collectionId)
+    enqueueCovers(result.added)
+    const target = collectionId !== null ? library.collections.find((c) => c.id === collectionId) : null
+    const count = result.added.length
+    // 四组合：是否指定合集 × 是否有跳过
+    if (target) {
+      showToast(
+        result.skipped
+          ? tp('library.toast.importedToSkipped', count, { title: target.title, skipped: result.skipped })
+          : tp('library.toast.importedTo', count, { title: target.title })
+      )
+      return
+    }
+    showToast(
+      result.skipped
+        ? tp('library.toast.importedSkipped', count, { skipped: result.skipped })
+        : tp('library.toast.imported', count)
+    )
+  }
+
+  // —— 打开（缺失拦截）——
+  function openBook(bookId: number) {
+    const book = library.books.find((b) => b.id === bookId)
+    if (book?.missing) {
+      missingBook.value = book
+      return
+    }
+    // 携带来源合集：返回时能回到合集视图而非主页
+    router.push({
+      path: `/reader/${bookId}`,
+      query:
+        activeCollectionId.value != null
+          ? { cid: String(activeCollectionId.value) }
+          : {},
+    })
+  }
+
+  // —— 移除（二次确认，§6.2 deleteFile 需前端确认）——
+  const pendingRemoveBook = ref<Book | null>(null)
+
+  function askRemove(bookId: number) {
+    pendingRemoveBook.value = library.books.find((b) => b.id === bookId) ?? null
+  }
+
+  async function confirmRemove(deleteFile: boolean) {
+    const book = pendingRemoveBook.value
+    pendingRemoveBook.value = null
+    if (!book) return
+    removeFromQueue(book.id)
+    await library.remove(book.id, deleteFile)
+    showToast(t(deleteFile ? 'library.toast.removedWithFile' : 'library.toast.removed', { title: book.title }))
+  }
+
+  // —— 缺失重定位（§8.2：重新定位/移除/取消）——
+  const missingBook = ref<Book | null>(null)
+
+  async function relinkMissing() {
+    const book = missingBook.value
+    missingBook.value = null
+    if (!book) return
+    const paths = await ipc.dialog.pickBookFiles()
+    if (!paths?.length) return
+    await library.relink(book.id, paths[0])
+    showToast(t('library.toast.relinked', { title: book.title }))
+  }
+
+  async function removeMissing() {
+    const book = missingBook.value
+    missingBook.value = null
+    if (!book) return
+    removeFromQueue(book.id)
+    await library.remove(book.id)
+    showToast(t('library.toast.removed', { title: book.title }))
+  }
+
+  // —— 重命名 ——
+  const renamingBook = ref<Book | null>(null)
+
+  function askRename(bookId: number) {
+    renamingBook.value = library.books.find((b) => b.id === bookId) ?? null
+  }
+
+  async function confirmRename(title: string) {
+    const book = renamingBook.value
+    renamingBook.value = null
+    if (!book) return
+    await library.rename(book.id, title)
+    showToast(t('library.toast.renamed', { title }))
+  }
+
+  return { onImportFiles, onImportFolder, importAndReport, openBook, pendingRemoveBook, askRemove, confirmRemove, missingBook, relinkMissing, removeMissing, renamingBook, askRename, confirmRename }
+}

@@ -1,13 +1,13 @@
-import { createApp, watch } from 'vue'
-import { createPinia } from 'pinia'
-import './style.css'
-import App from './App.vue'
-import router from './router'
-import { ipc } from './services/ipc'
-import { initFullscreenSync } from './services/fullscreen'
-import { useSettingsStore } from './stores/settings'
-import { setLocale } from './i18n'
-import { resolveLocale } from '../shared/types'
+import { createApp, watch } from 'vue';
+import { createPinia } from 'pinia';
+import './app/style.css'
+import App from './app/App.vue';
+import router from './app/router';
+import { ipc } from './shared/ipc/ipc';
+import { initFullscreenSync } from './shared/platform/fullscreen';
+import { useSettingsStore } from './features/settings/stores/settings';
+import { setLocale } from './shared/i18n/index';
+import { resolveLocale } from '../shared/types';
 
 // 渲染层全局错误兜底：未捕获异常与 Promise 拒绝上报主进程日志（{userData}/logs/ireader.log）
 window.addEventListener('error', (e) => {
