@@ -39,29 +39,44 @@
     </div>
 
     <!-- 工具行：搜索 / 排序 / 新建合集 / 设置 -->
-    <div v-if="!activeCollection" class="toolbar">
-      <input
-        v-model="library.keyword"
-        class="search-input"
-        type="text"
-        :placeholder="t('library.search.placeholder')"
-      />
-      <div class="toolbar-group">
+    <div v-if="!activeCollection" class="toolbar home-toolbar">
+      <div class="home-search">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" />
+          <path d="m16 16 4.2 4.2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" />
+        </svg>
+        <input
+          v-model="library.keyword"
+          class="search-input"
+          type="search"
+          :aria-label="t('library.search.placeholder')"
+          :placeholder="t('library.search.placeholder')"
+        />
+      </div>
+      <span v-if="library.keyword" class="result-count">{{ resultSummary }}</span>
+      <div class="toolbar-group home-sort-group">
         <SelectMenu
           v-model="library.sortBy"
           class="sort-select"
           :options="SORT_OPTIONS"
           :label="t('library.sort.label')"
         />
-        <button class="order-btn" @click="toggleOrder">
+        <button class="order-btn" :aria-label="library.sortOrder === 'asc' ? t('library.order.asc') : t('library.order.desc')" @click="toggleOrder">
           {{ library.sortOrder === 'asc' ? t('library.order.asc') : t('library.order.desc') }}
         </button>
-        <span v-if="library.keyword" class="result-count">
-          {{ resultSummary }}
-        </span>
       </div>
-      <button class="ghost" @click="creatingCollection = true">{{ t('library.newCollection') }}</button>
-      <RouterLink class="settings-link" to="/settings">{{ t('library.settings') }}</RouterLink>
+      <div class="home-actions">
+        <button class="ghost home-create" @click="creatingCollection = true">
+          {{ t('library.newCollection') }}
+        </button>
+        <RouterLink class="settings-link" to="/settings">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3.5 14 5l2.5-.3 1 2.3 2.3 1-.3 2.5 1.5 1.5-1.5 2 .3 2.5-2.3 1-1 2.3-2.5-.3-2 1.5-2-1.5-2.5.3-1-2.3-2.3-1 .3-2.5-1.5-2 1.5-1.5-.3-2.5 2.3-1 1-2.3L10 5z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
+            <circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.45" />
+          </svg>
+          {{ t('library.settings') }}
+        </RouterLink>
+      </div>
     </div>
 
     <section v-if="library.loading" class="state-tip">{{ t('library.loading') }}</section>
@@ -595,6 +610,169 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
 .settings-link:hover {
   background: var(--surface-2);
   color: var(--text);
+}
+
+/* 主页工具栏独立成面，避免改变合集工具行。 */
+.home-toolbar {
+  --toolbar-accent: #6257bd;
+  --toolbar-tint: rgba(98, 87, 189, 0.08);
+  --toolbar-line: rgba(111, 113, 178, 0.2);
+  --toolbar-control: rgba(255, 255, 255, 0.38);
+  min-height: 68px;
+  box-sizing: border-box;
+  margin: 16px 40px 0;
+  padding: 11px 14px;
+  gap: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.68);
+  border-radius: 20px;
+  background:
+    linear-gradient(115deg, rgba(232, 226, 255, 0.035), rgba(186, 230, 247, 0.025)),
+    rgba(255, 255, 255, 0.045);
+  -webkit-backdrop-filter: blur(3px) saturate(135%);
+  backdrop-filter: blur(3px) saturate(135%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -1px 0 rgba(116, 128, 189, 0.1),
+    0 12px 30px rgba(59, 70, 126, 0.13),
+    0 2px 6px rgba(59, 70, 126, 0.05);
+}
+
+:global(:root[data-theme='dark']) .home-toolbar {
+  --toolbar-accent: #b5aaff;
+  --toolbar-tint: rgba(177, 165, 255, 0.14);
+  --toolbar-line: rgba(190, 199, 245, 0.2);
+  --toolbar-control: rgba(40, 42, 62, 0.34);
+  border-color: rgba(215, 222, 255, 0.16);
+  background:
+    linear-gradient(115deg, rgba(92, 78, 160, 0.06), rgba(88, 156, 190, 0.04)),
+    rgba(24, 25, 37, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(241, 243, 255, 0.14),
+    inset 0 -1px 0 rgba(8, 9, 20, 0.25),
+    0 12px 30px rgba(0, 0, 0, 0.26);
+}
+
+.home-search {
+  min-width: 180px;
+  max-width: 300px;
+  flex: 1 1 260px;
+  height: 40px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  color: var(--text-muted);
+  background: var(--toolbar-control);
+  border: 1px solid var(--toolbar-line);
+  border-radius: 11px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.home-search:hover { border-color: var(--toolbar-accent); }
+.home-search:focus-within {
+  border-color: var(--toolbar-accent);
+  box-shadow: 0 0 0 3px var(--toolbar-tint);
+}
+
+.home-search svg,
+.home-actions svg { width: 17px; height: 17px; flex: none; }
+
+.home-search .search-input {
+  min-width: 0;
+  max-width: none;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.home-search .search-input:hover,
+.home-search .search-input:focus { border: 0; box-shadow: none; }
+
+.home-toolbar .result-count {
+  min-width: 0;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-sort-group { flex: none; margin-left: auto; }
+.home-sort-group .sort-select {
+  --select-min-width: 124px;
+  --select-height: 38px;
+  --select-radius: 10px;
+  --select-bg: var(--toolbar-control);
+  --select-hover-bg: var(--toolbar-tint);
+  --select-open-bg: var(--toolbar-control);
+  --select-border: var(--toolbar-line);
+  --select-focus-border: var(--toolbar-accent);
+  --select-focus-ring: var(--toolbar-tint);
+}
+
+.home-sort-group .order-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 0 11px;
+  border-color: var(--toolbar-line);
+  border-radius: 10px;
+  background: var(--toolbar-control);
+}
+
+.home-sort-group .order-btn:hover:not(:disabled) { background: var(--toolbar-tint); }
+
+.home-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding-left: 12px;
+  border-left: 1px solid var(--toolbar-line);
+}
+
+.home-actions .home-create,
+.home-actions .settings-link {
+  min-height: 38px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: 13.5px;
+}
+
+.home-actions .home-create:hover:not(:disabled),
+.home-actions .settings-link:hover {
+  background: var(--toolbar-tint);
+  color: var(--toolbar-accent);
+}
+
+.home-actions .settings-link:focus-visible {
+  outline: 2px solid var(--toolbar-accent);
+  outline-offset: 2px;
+}
+
+@media (max-width: 900px) {
+  .home-toolbar { flex-wrap: wrap; }
+  .home-search { max-width: none; flex-basis: 100%; }
+  .home-toolbar .result-count { order: 1; max-width: none; }
+  .home-sort-group { margin-left: 0; }
+  .home-actions { margin-left: auto; }
+}
+
+@media (max-width: 600px) {
+  .home-toolbar { margin: 12px 20px 0; }
+  .home-sort-group { flex-wrap: wrap; }
+  .home-actions { margin-left: 0; padding-left: 0; border-left: 0; }
+  .home-toolbar .result-count { flex-basis: 100%; }
 }
 
 /* —— 状态与网格 —— */
