@@ -68,6 +68,13 @@ export const ja = {
   // —— ライブラリ ——
   'library.title': '漫画ライブラリ',
   'library.subtitle': 'オフラインで読めて、前回の続きからすぐ再開',
+  'library.hero.recent': '最近読んだ本',
+  'library.hero.progress': '読書の進捗',
+  'library.hero.finished': '読了',
+  'library.hero.position': '{page} ページ',
+  'library.hero.noProgress': '保存済みの進捗なし',
+  'library.hero.resume': '続きを読む',
+  'library.hero.open': '本を開く',
   'library.import': '＋ 本をインポート',
   'library.importPlain': '本をインポート',
   'library.importFolder': 'フォルダをインポート',

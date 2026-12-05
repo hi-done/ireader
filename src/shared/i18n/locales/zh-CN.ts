@@ -64,6 +64,13 @@ export const zhCN = {
   // —— 文库主页与合集 ——
   'library.title': '漫画文库',
   'library.subtitle': '本地离线阅读，随时接续上次的进度',
+  'library.hero.recent': '最近阅读',
+  'library.hero.progress': '阅读进度',
+  'library.hero.finished': '已读完',
+  'library.hero.position': '第 {page} 页',
+  'library.hero.noProgress': '暂无进度',
+  'library.hero.resume': '继续阅读',
+  'library.hero.open': '打开书籍',
   'library.import': '＋ 导入书籍',
   'library.importPlain': '导入书籍',
   'library.importFolder': '导入文件夹',

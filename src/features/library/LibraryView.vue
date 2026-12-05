@@ -1,18 +1,19 @@
 <template>
   <div class="library-view">
-    <!-- 首屏 hero：一个核心价值、一句副标题、一个主要操作 -->
-    <section v-if="!activeCollection" class="hero">
-      <!-- 背景图为整窗底图（.library-view 承载）；此处深色渐变保障白字可读 -->
-      <div class="hero-veil" aria-hidden="true" />
-      <div class="hero-inner">
-        <h1 class="hero-title">{{ t('library.title') }}</h1>
-        <p class="hero-sub">{{ t('library.subtitle') }}</p>
-        <div class="hero-actions">
-          <button class="btn-primary" @click="onImportFiles">{{ t('library.import') }}</button>
-          <button class="hero-ghost" @click="onImportFolder">{{ t('library.importFolder') }}</button>
-        </div>
+    <header v-if="!activeCollection" class="home-head">
+      <h1>{{ t('library.title') }}</h1>
+      <div class="home-head-actions">
+        <button class="btn-primary" @click="onImportFiles">{{ t('library.import') }}</button>
+        <button @click="onImportFolder">{{ t('library.importFolder') }}</button>
+        <RouterLink class="settings-link" to="/settings">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3.5 14 5l2.5-.3 1 2.3 2.3 1-.3 2.5 1.5 1.5-1.5 2 .3 2.5-2.3 1-1 2.3-2.5-.3-2 1.5-2-1.5-2.5.3-1-2.3-2.3-1 .3-2.5-1.5-2 1.5-1.5-.3-2.5 2.3-1 1-2.3L10 5z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
+            <circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.45" />
+          </svg>
+          {{ t('library.settings') }}
+        </RouterLink>
       </div>
-    </section>
+    </header>
 
     <!-- 合集视图头部：返回 / 标题 / 数量 / 重命名 / 解散 -->
     <header v-else class="collection-head">
@@ -31,6 +32,8 @@
       </button>
     </header>
 
+    <RecentReadingHero v-if="!activeCollection && !library.loading && recentBook" :book="recentBook" @open="openBook" />
+
     <!-- 合集视图工具行：导入直入合集 / 从主页多选添加 -->
     <div v-if="activeCollection" class="toolbar collection-toolbar">
       <button class="btn-primary" @click="onImportFiles">{{ t('library.import') }}</button>
@@ -38,7 +41,7 @@
       <button @click="addFromHome = true">{{ t('library.collection.addFromHome') }}</button>
     </div>
 
-    <!-- 工具行：搜索 / 排序 / 新建合集 / 设置 -->
+    <!-- 工具行：搜索 / 排序 / 新建合集 -->
     <div v-if="!activeCollection" class="toolbar home-toolbar">
       <div class="home-search">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -69,13 +72,6 @@
         <button class="ghost home-create" @click="creatingCollection = true">
           {{ t('library.newCollection') }}
         </button>
-        <RouterLink class="settings-link" to="/settings">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M12 3.5 14 5l2.5-.3 1 2.3 2.3 1-.3 2.5 1.5 1.5-1.5 2 .3 2.5-2.3 1-1 2.3-2.5-.3-2 1.5-2-1.5-2.5.3-1-2.3-2.3-1 .3-2.5-1.5-2 1.5-1.5-.3-2.5 2.3-1 1-2.3L10 5z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
-            <circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.45" />
-          </svg>
-          {{ t('library.settings') }}
-        </RouterLink>
       </div>
     </div>
 
@@ -249,6 +245,7 @@ import { useLibraryStore } from './stores/library';
 import { coverQueueState, enqueueCovers } from './services/coverQueue';
 import type { SelectOption } from '../../shared/ui/selectMenu';
 import SelectMenu from '../../shared/ui/SelectMenu.vue';
+import RecentReadingHero from './components/RecentReadingHero.vue'
 import BookCard from './components/BookCard.vue';
 import ContinueReadingBook from './components/ContinueReadingBook.vue';
 import CollectionCard from './components/CollectionCard.vue';
@@ -259,10 +256,11 @@ import MissingFileDialog from './components/MissingFileDialog.vue';
 import TextPromptDialog from './components/TextPromptDialog.vue';
 import { appLocale, t, tp } from '../../shared/i18n/index';
 
-import { compareTitles } from './services/libraryList';
+import { compareTitles, findRecentBook } from './services/libraryList';
 
 
 const library = useLibraryStore()
+const recentBook = computed(() => findRecentBook(library.books))
 const route = useRoute()
 
 // 排序下拉选项：value 与 SortBy 对齐，SelectMenu 泛型据此推断
@@ -379,56 +377,73 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
   color: var(--text);
 }
 
-/* —— hero：核心价值区（固定高度；背景图为整窗底图，此处叠深色渐变保障白字） —— */
-.hero {
-  position: relative;
-  overflow: hidden;
-  padding: 52px 40px 44px;
-}
-
-/* 深色渐变遮罩层：保障 hero 白字可读 */
-.hero-veil {
-  position: absolute;
-  inset: 0;
-  background: var(--hero-veil);
-  pointer-events: none;
-}
-
-.hero-inner {
-  position: relative;
-  z-index: 1;
-}
-
-.hero-title {
-  font-size: 30px;
-  letter-spacing: 0.5px;
-  color: #fff;
-}
-
-.hero-sub {
-  margin: 10px 0 0;
-  font-size: 14px;
-  line-height: 1.6;
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.hero-actions {
+.home-head {
   display: flex;
+  flex: none;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  margin-top: 24px;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 22px 40px 16px;
 }
 
-.hero-ghost {
-  background: transparent;
-  border-color: rgba(255, 255, 255, 0.35);
-  color: rgba(255, 255, 255, 0.88);
+.home-head h1 {
+  margin: 0;
+  font-size: 28px;
 }
 
-.hero-ghost:hover {
-  background: rgba(255, 255, 255, 0.12);
-  border-color: rgba(255, 255, 255, 0.55);
-  color: #fff;
+.home-head-actions, .settings-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings-link svg { width: 17px; height: 17px; }
+
+@property --library-action-indigo {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #a695f0;
+}
+
+@property --library-action-ice {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #bdeaff;
+}
+
+/* 分别过渡渐变两端的颜色，避免替换整张背景时发生跳变。 */
+.home-head .btn-primary,
+.empty-actions .btn-primary,
+.library-view :deep(.recent-hero .btn-primary) {
+  color: #211939;
+  background: linear-gradient(110deg, var(--library-action-indigo, #a695f0), var(--library-action-ice, #bdeaff));
+  border: 0;
+  padding: 8px 15px;
+  box-shadow: 0 2px 6px rgb(77 59 145 / 18%);
+  transition: --library-action-indigo 180ms ease, --library-action-ice 180ms ease,
+    opacity 150ms ease, transform 100ms ease;
+}
+
+.home-head .btn-primary:hover:not(:disabled),
+.empty-actions .btn-primary:hover:not(:disabled),
+.library-view :deep(.recent-hero .btn-primary:hover:not(:disabled)) {
+  --library-action-indigo: #9987e7;
+  --library-action-ice: #a7e0fa;
+  background-color: transparent;
+}
+
+.home-head .btn-primary:focus-visible,
+.empty-actions .btn-primary:focus-visible,
+.library-view :deep(.recent-hero .btn-primary:focus-visible) {
+  outline: 2px solid var(--brand);
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .home-head { padding-inline: 20px; }
+  .library-view > .book-grid { padding-inline: 20px; }
 }
 
 /* —— 合集视图两栏布局：左网格 + 右“继续阅读”栏 ——
@@ -618,10 +633,10 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
   --toolbar-tint: rgba(98, 87, 189, 0.08);
   --toolbar-line: rgba(111, 113, 178, 0.2);
   --toolbar-control: rgba(255, 255, 255, 0.38);
-  min-height: 68px;
+  min-height: 58px;
   box-sizing: border-box;
   margin: 16px 40px 0;
-  padding: 11px 14px;
+  padding: 8px 14px;
   gap: 12px;
   border: 1px solid rgba(255, 255, 255, 0.68);
   border-radius: 20px;
@@ -656,7 +671,7 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
   min-width: 180px;
   max-width: 300px;
   flex: 1 1 260px;
-  height: 40px;
+  height: 36px;
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -704,7 +719,7 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
 .home-sort-group { flex: none; margin-left: auto; }
 .home-sort-group .sort-select {
   --select-min-width: 124px;
-  --select-height: 38px;
+  --select-height: 36px;
   --select-radius: 10px;
   --select-bg: var(--toolbar-control);
   --select-hover-bg: var(--toolbar-tint);
@@ -718,7 +733,7 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 38px;
+  min-height: 36px;
   padding: 0 11px;
   border-color: var(--toolbar-line);
   border-radius: 10px;
@@ -736,9 +751,8 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
   border-left: 1px solid var(--toolbar-line);
 }
 
-.home-actions .home-create,
-.home-actions .settings-link {
-  min-height: 38px;
+.home-actions .home-create {
+  min-height: 36px;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
@@ -749,14 +763,13 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
   font-size: 13.5px;
 }
 
-.home-actions .home-create:hover:not(:disabled),
-.home-actions .settings-link:hover {
+.home-actions .home-create:hover:not(:disabled) {
   background: var(--toolbar-tint);
   color: var(--toolbar-accent);
 }
 
-.home-actions .settings-link:focus-visible {
-  outline: 2px solid var(--toolbar-accent);
+.settings-link:focus-visible {
+  outline: 2px solid var(--brand);
   outline-offset: 2px;
 }
 

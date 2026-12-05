@@ -82,11 +82,16 @@ export function resolvePageThumb(
   defaultDirection: Direction = 'rtl'
 ): PageThumbSource {
   const page = thumbPageOf(book)
-  const current = thumbOf(book, page) ?? { kind: 'cover', url: book.coverUrl }
+  const current = resolveCurrentPageThumb(book)
   // 末页没有下一页；totalPages 未知（0）时先按 page+1 试，取图失败由组件兜底
   const inRange = book.totalPages <= 0 || page + 1 <= book.totalPages
   const next = inRange ? thumbOf(book, page + 1) : null
   return { current, next, order: pageOrderOf(book, defaultDirection) }
+}
+
+/** 首页只获取保存阅读位置对应的单页。 */
+export function resolveCurrentPageThumb(book: PageThumbBook): PageThumb {
+  return thumbOf(book, thumbPageOf(book)) ?? { kind: 'cover', url: book.coverUrl }
 }
 
 /** PDF 缩略图缓存上限：侧栏一次看两页，8 条足够覆盖来回切书 */
@@ -94,10 +99,6 @@ const MAX_CACHED_PDF_THUMBS = 8
 
 /** key = `${bookId}:${page}`，value = JPEG dataURL；FIFO 淘汰，仅存活于本次会话 */
 const pdfThumbCache = new Map<string, string>()
-
-function cacheKey(bookId: number, page: number): string {
-  return `${bookId}:${page}`
-}
 
 function rememberThumb(key: string, dataUrl: string): void {
   if (pdfThumbCache.size >= MAX_CACHED_PDF_THUMBS) {
@@ -111,11 +112,11 @@ function rememberThumb(key: string, dataUrl: string): void {
  * 取 PDF 某页缩略图（JPEG dataURL）：命中缓存直接返回，否则渲染后写入缓存。
  * 页码越界、文件损坏等情况由调用方 catch 后回落封面。
  */
-export async function getPdfPageThumb(bookId: number, page: number): Promise<string> {
-  const key = cacheKey(bookId, page)
+export async function getPdfPageThumb(bookId: number, page: number, targetWidth = 300): Promise<string> {
+  const key = `${bookId}:${page}:${targetWidth}`
   const cached = pdfThumbCache.get(key)
   if (cached) return cached
-  const dataUrl = await renderPdfPageThumb(`ireader://pdf/${bookId}`, page)
+  const dataUrl = await renderPdfPageThumb(`ireader://pdf/${bookId}`, page, targetWidth)
   rememberThumb(key, dataUrl)
   return dataUrl
 }

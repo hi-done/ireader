@@ -9,6 +9,19 @@
 // 书名排序按当前界面语言取 collation，切语言即换拼音 / 字母序
 import type { AppLocale,Book,Collection,SortBy,SortOrder } from '../../../../shared/types';
 
+/** 从全书库选出最近打开且文件可用的一本书。 */
+export function findRecentBook(books: readonly Book[]): Book | null {
+  let recent: Book | null = null
+  for (const book of books) {
+    if (book.missing || book.lastOpenedAt == null) continue
+    if (recent?.lastOpenedAt == null || book.lastOpenedAt > recent.lastOpenedAt ||
+      (book.lastOpenedAt === recent.lastOpenedAt && book.id > recent.id)) {
+      recent = book
+    }
+  }
+  return recent
+}
+
 /** 界面语言 → 书名排序器（Intl.Collator 构造有开销，按语言缓存复用） */
 const collators = new Map<AppLocale, Intl.Collator>()
 

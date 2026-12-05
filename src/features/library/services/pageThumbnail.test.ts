@@ -9,7 +9,14 @@
 // 对应设计文档 specs/20261105-合集继续阅读栏3D硬皮书设计方案.md §4.1 / §8.1
 import { describe,expect,it } from 'vitest';
 import type { Direction,RowOrder } from '../../../../shared/types';
-import { resolvePageThumb,type PageThumbBook } from './pageThumbnail';
+import { resolveCurrentPageThumb,resolvePageThumb,type PageThumbBook } from './pageThumbnail';
+
+it('单页背景取保存的页组首页，越界时使用末页', () => {
+  expect(resolveCurrentPageThumb(book('cbz', { page: 12, direction: 'rtl' })))
+    .toEqual({ kind: 'image', url: 'ireader://cbz/7/12' })
+  expect(resolveCurrentPageThumb(book('pdf', { page: 90, direction: 'ltr' })))
+    .toEqual({ kind: 'pdf', bookId: 7, page: 60 })
+})
 
 /** 构造取图书：progress 需要带 direction，未读过的书传 null */
 function book(

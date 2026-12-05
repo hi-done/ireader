@@ -68,6 +68,13 @@ export const en = {
   // —— Library ——
   'library.title': 'Manga Library',
   'library.subtitle': 'Read offline and pick up right where you left off',
+  'library.hero.recent': 'Recently read',
+  'library.hero.progress': 'Reading progress',
+  'library.hero.finished': 'Finished',
+  'library.hero.position': 'Page {page}',
+  'library.hero.noProgress': 'No saved progress',
+  'library.hero.resume': 'Continue reading',
+  'library.hero.open': 'Open book',
   'library.import': '+ Import books',
   'library.importPlain': 'Import books',
   'library.importFolder': 'Import folder',

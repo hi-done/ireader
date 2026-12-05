@@ -15,6 +15,14 @@ export interface ProgressInput {
   totalPages: number
 }
 
+/** 用原始进度判断是否读完，避免舍入后的百分比提前达到 100%。 */
+export function isReadingComplete(book: ProgressInput): boolean {
+  const { progress, totalPages } = book
+  if (!progress) return false
+  if (progress.percentage != null) return progress.percentage >= 100
+  return totalPages > 0 && progress.page >= totalPages
+}
+
 /**
  * 阅读进度百分比（0~100 整数）。
  * EPUB 直接存 percentage；PDF / CBZ / MOBI 按当前页与总页数折算。

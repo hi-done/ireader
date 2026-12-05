@@ -8,7 +8,14 @@
 // 阅读进度派生口径单测：百分比折算与缩略图页码归一
 // 对应设计文档 specs/20261105-合集继续阅读栏3D硬皮书设计方案.md §8.1
 import { describe,expect,it } from 'vitest';
-import { progressPercentOf,thumbPageOf } from './bookProgress';
+import { isReadingComplete,progressPercentOf,thumbPageOf } from './bookProgress';
+
+it('接近读完的四舍五入结果不触发完成状态', () => {
+  expect(isReadingComplete({ progress: { page: 399 }, totalPages: 400 })).toBe(false)
+  expect(isReadingComplete({ progress: { page: 400 }, totalPages: 400 })).toBe(true)
+  expect(isReadingComplete({ progress: { page: 10, percentage: 99.9 }, totalPages: 10 })).toBe(false)
+  expect(isReadingComplete({ progress: { page: 10, percentage: 100 }, totalPages: 10 })).toBe(true)
+})
 
 describe('progressPercentOf', () => {
   it('EPUB 有 percentage 时直接取百分比', () => {

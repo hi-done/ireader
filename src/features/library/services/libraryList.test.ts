@@ -1,6 +1,6 @@
 import { describe,expect,it } from 'vitest';
 import type { Book,Collection } from '../../../../shared/types';
-import { compareTitles,filterCollectionsByKeyword,sortBooks,sortCollections,titleCollator } from './libraryList';
+import { compareTitles,filterCollectionsByKeyword,findRecentBook,sortBooks,sortCollections,titleCollator } from './libraryList';
 
 /** 构造测试用图书：只关心排序相关字段，其余取最小默认值 */
 function book(overrides: Partial<Book> & Pick<Book, 'id' | 'title'>): Book {
@@ -22,6 +22,19 @@ function book(overrides: Partial<Book> & Pick<Book, 'id' | 'title'>): Book {
 function collection(id: number, title: string, createdAt: number): Collection {
   return { id, title, createdAt }
 }
+
+describe('findRecentBook', () => {
+  it('跳过未打开和文件缺失的书，合集成员仍参与，时间相同时选 ID 较大者', () => {
+    const recent = book({ id: 4, title: '合集内', collectionId: 1, lastOpenedAt: 20 })
+    expect(findRecentBook([
+      book({ id: 1, title: '缺失', lastOpenedAt: 30, missing: true }),
+      book({ id: 2, title: '未读' }),
+      recent,
+      book({ id: 3, title: '同时间', lastOpenedAt: 20 }),
+    ])).toBe(recent)
+    expect(findRecentBook([book({ id: 2, title: '未读' })])).toBeNull()
+  })
+})
 
 const titles = (list: readonly { title: string }[]) => list.map((item) => item.title)
 const ids = (list: readonly { id: number }[]) => list.map((item) => item.id)
