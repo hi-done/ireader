@@ -15,31 +15,37 @@
       </div>
     </header>
 
-    <!-- 合集视图头部：返回 / 标题 / 数量 / 重命名 / 解散 -->
+    <!-- 合集工具栏：返回、添加书籍与合集管理 -->
     <header v-else class="collection-head">
-      <button class="ghost" @click="backHome">{{ t('common.back') }}</button>
       <div class="collection-head-info">
-        <h1 class="collection-title">{{ activeCollection.title }}</h1>
-        <span class="collection-meta">
-          {{ tp('library.collection.meta', collectionBooks.length) }}
-        </span>
+        <button class="ghost collection-back" @click="backHome">{{ t('common.back') }}</button>
+        <h1 class="collection-title" :title="activeCollection.title">{{ activeCollection.title }}</h1>
+        <span class="collection-meta">{{ tp('common.bookCount', collectionBooks.length) }}</span>
       </div>
-      <button class="ghost head-action" @click="askRenameCollection">
-        {{ t('library.collection.rename') }}
-      </button>
-      <button class="ghost danger-text" @click="askDissolve">
-        {{ dissolveArmed ? t('library.collection.dissolveConfirm') : t('library.collection.dissolve') }}
-      </button>
+      <div class="collection-head-actions">
+        <button class="btn-primary" @click="onImportFiles">{{ t('library.import') }}</button>
+        <button @click="onImportFolder">{{ t('library.importFolder') }}</button>
+        <button @click="addFromHome = true">{{ t('library.collection.addFromHome') }}</button>
+        <div ref="collectionActions" class="collection-actions" @focusout="onCollectionActionsFocusOut"
+          @keydown.esc="onCollectionActionsEscape">
+          <button ref="collectionActionsTrigger" type="button" class="collection-more"
+            :aria-label="t('library.collection.more')"
+            :aria-expanded="collectionActionsOpen"
+            :aria-controls="collectionActionsOpen ? 'collection-actions-popup' : undefined"
+            @click="collectionActionsOpen ? closeCollectionActions() : collectionActionsOpen = true">
+            <span aria-hidden="true">···</span>
+          </button>
+          <div v-if="collectionActionsOpen" id="collection-actions-popup" class="collection-actions-popup">
+            <button type="button" @click="renameFromCollectionActions">{{ t('library.collection.rename') }}</button>
+            <button type="button" class="danger-text" @click="askDissolve">
+              {{ dissolveArmed ? t('library.collection.dissolveConfirm') : t('library.collection.dissolve') }}
+            </button>
+          </div>
+        </div>
+      </div>
     </header>
 
     <RecentReadingHero v-if="!activeCollection && !library.loading && recentBook" :book="recentBook" @open="openBook" />
-
-    <!-- 合集视图工具行：导入直入合集 / 从主页多选添加 -->
-    <div v-if="activeCollection" class="toolbar collection-toolbar">
-      <button class="btn-primary" @click="onImportFiles">{{ t('library.import') }}</button>
-      <button @click="onImportFolder">{{ t('library.importFolder') }}</button>
-      <button @click="addFromHome = true">{{ t('library.collection.addFromHome') }}</button>
-    </div>
 
     <!-- 工具行：搜索 / 排序 / 新建合集 -->
     <div v-if="!activeCollection" class="toolbar home-toolbar">
@@ -237,7 +243,7 @@
 import { useCollectionPreview } from './composables/useCollectionPreview';
 import { useCollectionActions } from './composables/useCollectionActions';
 
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
 import type { SortBy } from '../../../shared/types';
 import { useLibraryStore } from './stores/library';
@@ -363,8 +369,48 @@ const {
   removeFromCollection,
   dissolveArmed,
   askDissolve,
+  cancelDissolve,
 } = useCollectionActions(activeCollectionId, activeCollection, sideCursor, showToast)
-onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
+const collectionActions = ref<HTMLElement | null>(null)
+const collectionActionsTrigger = ref<HTMLButtonElement | null>(null)
+const collectionActionsOpen = ref(false)
+
+function closeCollectionActions() {
+  collectionActionsOpen.value = false
+  cancelDissolve()
+}
+
+function renameFromCollectionActions() {
+  closeCollectionActions()
+  collectionActionsTrigger.value?.focus()
+  askRenameCollection()
+}
+
+function onCollectionActionsEscape(event: KeyboardEvent) {
+  if (!collectionActionsOpen.value) return
+  event.stopPropagation()
+  closeCollectionActions()
+  collectionActionsTrigger.value?.focus()
+}
+
+function onCollectionActionsFocusOut(event: FocusEvent) {
+  if (!collectionActions.value?.contains(event.relatedTarget as Node | null)) closeCollectionActions()
+}
+
+function onCollectionActionsOutsidePointer(event: PointerEvent) {
+  if (collectionActionsOpen.value && !collectionActions.value?.contains(event.target as Node)) {
+    closeCollectionActions()
+  }
+}
+
+watch(activeCollection, (collection, previous) => {
+  if (collection?.id !== previous?.id) closeCollectionActions()
+})
+onMounted(() => document.addEventListener('pointerdown', onCollectionActionsOutsidePointer))
+onUnmounted(() => {
+  document.removeEventListener('pointerdown', onCollectionActionsOutsidePointer)
+  if (toastTimer) clearTimeout(toastTimer)
+})
 </script>
 
 <style scoped>
@@ -415,6 +461,7 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
 
 /* 分别过渡渐变两端的颜色，避免替换整张背景时发生跳变。 */
 .home-head .btn-primary,
+.collection-head .btn-primary,
 .empty-actions .btn-primary,
 .library-view :deep(.recent-hero .btn-primary) {
   color: #211939;
@@ -427,6 +474,7 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
 }
 
 .home-head .btn-primary:hover:not(:disabled),
+.collection-head .btn-primary:hover:not(:disabled),
 .empty-actions .btn-primary:hover:not(:disabled),
 .library-view :deep(.recent-hero .btn-primary:hover:not(:disabled)) {
   --library-action-indigo: #9987e7;
@@ -435,6 +483,7 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
 }
 
 .home-head .btn-primary:focus-visible,
+.collection-head .btn-primary:focus-visible,
 .empty-actions .btn-primary:focus-visible,
 .library-view :deep(.recent-hero .btn-primary:focus-visible) {
   outline: 2px solid var(--brand);
@@ -531,15 +580,25 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
   }
 }
 
-/* —— 合集视图头部：布局与标题字号走全局 .collection-head / .collection-title（style.css），
-   此处只保留合集页独有的元素排版差异 —— */
+.collection-head {
+  flex: none;
+  flex-wrap: wrap;
+  position: relative;
+  z-index: 10;
+  gap: 12px 20px;
+}
+
 .collection-head-info {
-  flex: 1;
+  flex: 1 1 180px;
   min-width: 0;
   display: flex;
-  /* meta 与标题垂直中心对齐（参考设置页页头元素的对齐方式），不再按基线对齐 */
   align-items: center;
   gap: 12px;
+}
+
+.collection-back,
+.collection-meta {
+  flex-shrink: 0;
 }
 
 .collection-title {
@@ -552,25 +611,53 @@ onUnmounted(() => { if (toastTimer) clearTimeout(toastTimer) })
 .collection-meta {
   font-size: 12px;
   color: var(--text-muted);
-  flex-shrink: 0;
+  white-space: nowrap;
 }
 
-.danger-text {
+.collection-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+  max-width: 100%;
+}
+
+.collection-actions {
+  position: relative;
+}
+
+.collection-more {
+  min-width: 34px;
+  font-weight: 700;
+}
+
+.collection-actions-popup {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  gap: 2px;
+  min-width: max-content;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+}
+
+.collection-actions-popup button {
+  text-align: start;
+  border-color: transparent;
+}
+
+.collection-actions-popup .danger-text {
   color: var(--danger);
-  flex-shrink: 0;
 }
 
-/* 页头右侧动作按钮：与标题争空间时不被压缩变形，间距由 .collection-head 的 gap 统一控制 */
-.head-action {
-  flex-shrink: 0;
-}
-
-.danger-text:hover {
+.collection-actions-popup .danger-text:hover {
   color: var(--danger-hover);
-}
-
-.collection-toolbar {
-  border-bottom: 1px solid var(--border);
 }
 
 /* —— 工具行 —— */

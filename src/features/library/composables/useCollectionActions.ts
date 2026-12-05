@@ -29,14 +29,14 @@ export function useCollectionActions(activeCollectionId: Ref<number | null>, act
 
   function openCollection(collectionId: number) {
     activeCollectionId.value = collectionId
-    dissolveArmed.value = false
+    cancelDissolve()
     sideCursor.value = null // 回到「最近阅读」焦点
     router.push({ query: { collection: String(collectionId) } })
   }
 
   function backHome() {
     activeCollectionId.value = null
-    dissolveArmed.value = false
+    cancelDissolve()
     router.push({ query: {} })
   }
 
@@ -112,17 +112,20 @@ export function useCollectionActions(activeCollectionId: Ref<number | null>, act
 
   let dissolveTimer: ReturnType<typeof setTimeout> | null = null
 
+  function cancelDissolve() {
+    dissolveArmed.value = false
+    if (dissolveTimer) clearTimeout(dissolveTimer)
+    dissolveTimer = null
+  }
   function askDissolve() {
     if (!dissolveArmed.value) {
       dissolveArmed.value = true
-      if (dissolveTimer) clearTimeout(dissolveTimer)
-      dissolveTimer = setTimeout(() => (dissolveArmed.value = false), 3000)
+      dissolveTimer = setTimeout(cancelDissolve, 3000)
       return
     }
-    if (dissolveTimer) clearTimeout(dissolveTimer)
     const collection = activeCollection.value
     const id = activeCollectionId.value
-    dissolveArmed.value = false
+    cancelDissolve()
     activeCollectionId.value = null
     router.push({ query: {} })
     if (collection && id !== null) {
@@ -130,6 +133,6 @@ export function useCollectionActions(activeCollectionId: Ref<number | null>, act
       showToast(t('library.toast.dissolved', { title: collection.title }))
     }
   }
-  onScopeDispose(() => { if (dissolveTimer) clearTimeout(dissolveTimer) })
-  return { addFromHome, confirmAddFromHome, booksInCollection, openCollection, backHome, creatingCollection, confirmCreateCollection, renamingCollection, askRenameCollection, confirmRenameCollection, movingBook, askMove, confirmMove, confirmCreateAndMove, removeFromCollection, dissolveArmed, askDissolve }
+  onScopeDispose(cancelDissolve)
+  return { addFromHome, confirmAddFromHome, booksInCollection, openCollection, backHome, creatingCollection, confirmCreateCollection, renamingCollection, askRenameCollection, confirmRenameCollection, movingBook, askMove, confirmMove, confirmCreateAndMove, removeFromCollection, dissolveArmed, askDissolve, cancelDissolve }
 }
