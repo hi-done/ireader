@@ -4,7 +4,7 @@
 
 **A fully offline local manga reader (PDF / EPUB / CBZ / MOBI)**
 
-Import · Collections · Immersive reading · Resume where you left off — your manga collection belongs to your computer alone
+Import · Collections · Spaces · Immersive reading · Resume where you left off — your manga collection belongs to your computer alone
 
 [中文](./readme.md) · [English](./readme.en.md) · [日本語](./readme.ja.md)
 
@@ -17,7 +17,7 @@ Import · Collections · Immersive reading · Resume where you left off — your
 
 ![Library home](pics/主页.webp)
 
-*Library home — import, search, sorting and collections at a glance*
+*Library home — spaces sidebar, recent-reading hero and collections at a glance*
 
 </div>
 
@@ -30,8 +30,10 @@ Import · Collections · Immersive reading · Resume where you left off — your
 - 🌐 **Trilingual UI** — Settings → General → Language offers Follow system / 中文 / English / 日本語; changes take effect instantly and persist across restarts, with dates, durations, plurals and title sorting adapting to the current language
 - 📖 **Immersive reading** — single / double-page layouts with three directions: right-to-left (manga), left-to-right (webtoon) and top-to-bottom (strip comics) — the two horizontal directions use the canvas-drawn paper-curl animation, while top-to-bottom switches to continuous vertical scrolling with a fixed 16px gap and no page-turn animation; a pure-black viewport fills the screen while top and bottom bars appear near the edges and hide automatically; fit-width long pages support continuous wheel scrolling and turn the page at the edges
 - 🪄 **AI selection translation** — press `A` in the reader (or the "AI translate" toolbar button) and drag a box around a speech bubble to translate it into Chinese / English / Japanese; the glass selection box turns into a white translation box in place, sized to the bubble from the model's suggested font ratio, and can be dragged, resized from the bottom-right corner, collapsed into a small pill or deleted; translations persist per book and page; both OpenAI-compatible and Anthropic-compatible endpoints are supported (several saved model profiles with a connection test), and it works for PDF / CBZ / MOBI and image-based EPUB (including top→bottom)
+- 🖼️ **Recent reading hero** — a large hero on the home page shows the most recently opened book (candidates come from the whole library, including collection members), with its current page as a background that fades out from left to right, progress and a "Continue reading" action that jumps straight back to where you left off
 - 🔖 **Resume anywhere** — every book independently records its page, reading mode, direction and zoom, so reopening returns to where you left off
-- 🗂️ **Collections** — organize manga by series; a book belongs to exactly one collection at a time; import straight into a collection, or fuzzy-search from the home page and select all
+- 🗂️ **Collections** — organize manga by series; a book belongs to exactly one collection at a time; import straight into a collection, or fuzzy-search from the home page and select all; the collection header gathers import, add and a "···" menu (rename / dissolve)
+- 🗃️ **Spaces** — click the "Manga Library" title in the home page's top-left corner to open the spaces sidebar; "All files" is always there, and custom spaces group collections and standalone files; a project belongs to at most one space, and switching spaces narrows the grid, the hero, search and counts together
 - 📊 **Reading stats** — total time, today's reading and streak at a glance, with 7 / 30-day bar charts and a book ranking; time is tracked automatically and the ranking switches between today / all time
 - ⚡ **Smooth rendering** — offscreen canvas rendering plus an LRU bitmap cache for millisecond cache hits; dragging the slider across pages costs zero rendering, and adjacent spreads are prefetched in the background
 
@@ -96,19 +98,35 @@ Get the installer for your platform from the [**Releases**](../../releases) page
 
 #### Library (home)
 
+- **Header**: the "Manga Library" title in the top-left corner toggles the spaces sidebar; the right side holds import files, import folder and settings, so shelving actions and reading entries each have a fixed place
+- **Recent reading**: the hero shows the most recently opened book in the whole library (collection members included) with its current page as background (PDF rendered offscreen, CBZ / MOBI / EPUB served per page over the protocol), falling back to the cover and then the theme background if the image fails; it shows progress and "Continue reading / Open book / Finished"
 - **Import**: multi-select PDF / EPUB / CBZ / ZIP / MOBI files, or pick a folder for recursive scanning (hidden directories and symlinks are skipped); duplicates are removed by normalized absolute path and the format is inferred from the extension; images inside CBZ / ZIP archives are read in natural filename order, while MOBI pages follow the `<img recindex>` reference order in the text (falling back to record order when it cannot be parsed)
 - **Covers**: a cover queue renders page 1 of each book to disk (480px JPEG) and fills in progressively; failures show a placeholder
 - **Cards**: cover, title, reading progress (percentage + bar) and last-read time
+- **Toolbar**: search (fuzzy title match), sorting with order toggle and new collection share one row; glass grouping with an indigo-to-ice-blue gradient focus, wrapping into two rows in narrow windows
 - **Sorting**: recently read (default) / date added / title, with the preference persisted
 - **Card actions**: open, move to collection, rename, remove (optionally delete the file, with confirmation) and relink a missing file
 
 #### Collections
 
 - Create collections on the home page; collection cards are as tall as book cards with a stacked-page edge on the right; the cover is the first book by title order
-- Click a collection to open the collection view: member books (title order) and dissolve collection (members move back to ungrouped, with confirmation)
+- Click a collection to open the collection view: member books (title order) on a single header row with back, import, import folder and add-from-home, while rename and dissolve live in the "···" menu (dissolve moves members back to ungrouped, with confirmation)
 - Import comics / folders directly inside a collection (new imports join that collection automatically)
 - **Add from home**: a multi-select dialog moves ungrouped books into the collection, with fuzzy title search (space-separated terms, case-insensitive) and **Select all**
 - **Continue reading sidebar**: the right rail shows the most recently read book in the collection (large cover with a thick 3D book style), with previous / next buttons to move focus and a click to resume
+
+#### Spaces
+
+- **Entry**: the "Manga Library" title on the home page toggles the sidebar, which sits next to the content and lets the grid reflow; a button inside collapses it again. "All files" is selected by default and custom spaces keep their creation order
+- **Ownership**: collections and standalone files each belong to at most one space (`NULL` = only "All files"), and collection members inherit their collection's space
+- **Follow-through**: a file leaving or dissolving a collection inherits that collection's space at that moment; reassigning a collection moves its members immediately; deleting a space only clears the reference, keeping files, collection membership and reading records
+- **Filtering**: with a space selected, the grid, the hero, search and counts all stay inside it; every launch starts on "All files", while returning from the reader keeps the current space
+- **Management**: Settings → Data → Bulk manga management → Spaces lets you add, rename (gear menu on each row) and delete spaces (with confirmation), search collections / files by name, and move or clear the assignment of all selected results at once
+
+#### Bulk manga management
+
+- Entry: Settings → Data → Bulk manga management; the header switches between "Spaces" and "Manga removal", and back returns to Settings
+- **Manga removal**: a library-wide list (cover, title, location, added time) with title search, location filter and select-all for the current results; selections accumulate across filters with a hint about hidden items, and bulk removal can either drop records only or delete files as well
 
 #### Reader
 
@@ -156,7 +174,7 @@ Get the installer for your platform from the [**Releases**](../../releases) page
 
 A per-book progress record overrides the global defaults (the "Cover solo / Cover paired" button in the comic and image-based EPUB reader toolbar overrides it for a single book).
 
-The Data group in Settings provides the reading statistics and AI configuration (AI extensions) entries; the About group shows the current version and checks for updates (incremental updates on Windows, browser download on macOS).
+The Data group in Settings provides the reading statistics, bulk manga management (spaces / removal) and AI configuration (AI extensions) entries; the About group shows the current version and checks for updates (incremental updates on Windows, browser download on macOS).
 
 </details>
 
@@ -174,7 +192,7 @@ The Data group in Settings provides the reading statistics and AI configuration 
 | UI language | Self-built zero-dependency i18n with type-isomorphic dictionaries; Intl for dates, durations and plurals, Intl.Collator for sorting |
 | AI translation | Global `fetch` in the main process (60s timeout, no SDK dependency): dual protocol support for OpenAI-compatible `/chat/completions` and Anthropic-compatible `/v1/messages`, sending the cropped image as base64 plus the prompt and parsing the text and suggested font ratio |
 | Packaging | electron-builder 26 (macOS DMG / Windows NSIS) |
-| Testing | Vitest 1.x (pure logic: spread building, cover queue, CBZ ordering and sizing, the MOBI parser core, wheel-scroll state machine, AI reply parsing, i18n and sorting — 476 cases) |
+| Testing | Vitest 1.x (pure logic: spread building, cover queue, CBZ ordering and sizing, the MOBI parser core, wheel-scroll state machine, AI reply parsing, space ownership and follow-through rules, bulk-management filters, page-thumbnail resolution, i18n and sorting — 526 cases) |
 
 ## 🧭 Architecture
 
@@ -182,7 +200,8 @@ Electron with two processes and a clear separation:
 
 ```
 Renderer (Vue 3 SPA)
-  Library / Reader / Settings / Stats — four routes
+  Library / Reader / Settings / Stats / Bulk management / AI config — six routes
+  Library: space-scoped filtering (collections and standalone files each have one owner) + recent-reading hero (current page thumbnail)
   PDF: pdf.js worker → offscreen canvas → LRU cache → blit
   EPUB: epub.js unpack → paginated rendering (spine page model for image-based books)
   CBZ / MOBI: fetch images page by page (unpacked on demand / text decompressed + image records read directly in main) → same canvas pipeline as PDF
@@ -191,34 +210,36 @@ Renderer (Vue 3 SPA)
   i18n: trilingual dictionaries + Intl formatting; locale changes re-render the whole UI
         ▲ IPC (type-safe contextBridge API, contextIsolation + sandbox)
 Main process (Node.js)
-  Library / collections / progress / settings / AI service (the only outbound network path: OpenAI / Anthropic protocols), cover files, logging
+  Library / collections / spaces / progress / settings / stats / AI service (the only outbound network path: OpenAI / Anthropic protocols), cover files, logging
   ireader:// custom protocol (serves PDF / EPUB / CBZ / MOBI pages and covers by id, never exposing file paths)
         ▲
   {userData}/ireader.db (SQLite WAL) + {userData}/covers/
 ```
 
 ```
-├── electron/          # Main process: main / preload / db (repos + migrations) / services (incl. aiService·aiProtocol·aiReply) / ipc
-├── src/               # Renderer: views / stores / services (pdf·epub·imagePage·cache·pageCurl·spread·verticalLayout·aiCrop·aiTranslation) / components
-├── src/i18n/          # Trilingual dictionaries, duration/date formatting and error-code mapping
-├── shared/types.ts    # Shared types (Book / Collection / Settings / Result…)
+├── electron/          # Main process: main / preload / db (repos + migrations) / services (import·covers·protocol·spaces·AI) / ipc
+├── src/app/           # App shell: App, router, global styles and theme
+├── src/features/      # Domain folders: library (library·collections·spaces·bulk management) / reader / settings / reading-stats / ai
+├── src/shared/        # Renderer shared layer: i18n dictionaries, IPC wrappers, platform helpers and common UI components
+├── shared/            # Cross-process types and IPC contracts (types.ts / ipcContract.ts)
 ├── pics/              # UI screenshots
 └── build/             # Packaging assets (icons, etc.)
 ```
 
-Security baseline: the renderer is sandboxed with `contextIsolation: true` and `nodeIntegration: false`; local files are only reachable by id through `ireader://pdf/{id}`, `ireader://epub/{id}`, `ireader://cbz/{id}/{page}`, `ireader://mobi/{id}/{page}` and `ireader://cover/{id}`. AI translation is the only feature that sends content out, and it only sends the selected image and book title to the model service you configured.
+Security baseline: the renderer is sandboxed with `contextIsolation: true` and `nodeIntegration: false`; local files are only reachable by id through `ireader://pdf/{id}`, `ireader://epub/{id}`, `ireader://cbz/{id}/{page}`, `ireader://mobi/{id}/{page}`, `ireader://epubpage/{id}/{page}` and `ireader://cover/{id}`. AI translation is the only feature that sends content out, and it only sends the selected image and book title to the model service you configured.
 
 <details>
 <summary><b>🗄️ Data model (SQLite, incremental migrations)</b></summary>
 
-- `books`: title, format (derived from the extension), normalized path (unique), page count, cover path, added / last-read times, `collection_id` (NULL = ungrouped)
-- `collections`: collections (id, title, created time)
+- `books`: title, format (derived from the extension), normalized path (unique), page count, cover path, added / last-read times, `collection_id` (NULL = ungrouped), `space_id` (space of a standalone file, mutually exclusive with `collection_id`)
+- `collections`: collections (id, title, created time, `space_id` (owning space, NULL = only "All files"))
+- `spaces`: user spaces (id, unique title, created time; deleting one clears references via `ON DELETE SET NULL`)
 - `reading_progress`: one row per book (page, mode, direction, zoom, cfi/percentage for EPUB locations, `row_order` for the page order inside vertical rows), saved with a 1s debounce and flushed on exit
 - `reading_stats`: daily reading-time aggregation (one row per book per day, ms accumulated; deleted with the book)
 - `ai_translations`: AI selection translations (book id + page + normalized rectangle + text + font ratio + collapsed state + created time; deleted with the book)
 - `settings`: key-value (JSON)
 
-Migrations use the `PRAGMA user_version` number plus sequential scripts (currently v7: collection ownership, progress cfi/percentage, reading time stats, vertical row order, AI translation records, per-book cover-solo override); scripts are append-only.
+Migrations use the `PRAGMA user_version` number plus sequential scripts (currently v8: collection ownership, progress cfi/percentage, reading time stats, vertical row order, AI translation records, per-book cover-solo override, user spaces and top-level item ownership); scripts are append-only, and a database left half-migrated is detected by its existing structure and skipped.
 
 </details>
 
