@@ -2,6 +2,8 @@ import { BrowserWindow } from 'electron'
 import { collectionsRepo, toCollection } from '../db/repos/collectionsRepo'
 import { getCoverUrl, removeCover, saveCover } from '../services/coverService'
 import { libraryService } from '../services/libraryService'
+import { spaceService } from '../services/spaceService'
+import type { SpaceAssignment, SpaceBatchAssignment } from '../../shared/types'
 import { handle } from './register'
 
 import { booksRepo } from '../db/repos/booksRepo'
@@ -16,10 +18,35 @@ function notifyLibraryChanged(win: BrowserWindow | null, payload: LibraryChanged
 }
 export function registerLibraryHandlers(getWin: () => BrowserWindow | null): void {
 
+  const notifySpaceChanged = () => notifyLibraryChanged(getWin(), { type: 'spaceChanged' })
+  handle('space:list', wrap(() => spaceService.list()))
+  handle('space:create', wrap(({ title }: { title: string }) => {
+    const space = spaceService.create(title)
+    notifySpaceChanged()
+    return space
+  }))
+  handle('space:rename', wrap(({ id, title }: { id: number; title: string }) => {
+    const space = spaceService.rename(id, title)
+    notifySpaceChanged()
+    return space
+  }))
+  handle('space:remove', wrap(({ id }: { id: number }) => {
+    spaceService.remove(id)
+    notifySpaceChanged()
+  }))
+  handle('space:assignMany', wrap((assignment: SpaceBatchAssignment) => {
+    spaceService.assignMany(assignment)
+    notifySpaceChanged()
+  }))
+  handle('space:assign', wrap((assignment: SpaceAssignment) => {
+    spaceService.assign(assignment)
+    notifySpaceChanged()
+  }))
+
   handle(
     'library:import',
-    wrapAsync(async (payload: { paths: string[]; collectionId?: number | null }) => {
-      const result = await libraryService.importPaths(payload.paths, payload.collectionId ?? null)
+    wrapAsync(async (payload: { paths: string[]; collectionId?: number | null; spaceId?: number | null }) => {
+      const result = await libraryService.importPaths(payload.paths, payload.collectionId ?? null, payload.spaceId ?? null)
       if (result.added.length) {
         notifyLibraryChanged(
           getWin(),
@@ -32,10 +59,13 @@ export function registerLibraryHandlers(getWin: () => BrowserWindow | null): voi
 
   handle('library:list', wrap(() => libraryService.list()))
 
-  handle('collection:create', wrap((title: string) => {
+  handle('collection:create', wrap((title: string, spaceId: number | null = null) => {
     const trimmed = title.trim()
     if (!trimmed) throw { code: 'INVALID_PARAMS', message: '合集名不能为空' }
-    return toCollection(collectionsRepo.create(trimmed, Date.now()))
+    spaceService.validateSelection(spaceId)
+    const collection = toCollection(collectionsRepo.create(trimmed, Date.now(), spaceId))
+    if (spaceId !== null) notifySpaceChanged()
+    return collection
   }))
 
   handle('collection:list', wrap(() => collectionsRepo.list().map(toCollection)))
@@ -43,7 +73,8 @@ export function registerLibraryHandlers(getWin: () => BrowserWindow | null): voi
   handle(
     'collection:remove',
     wrap(({ id }: { id: number }) => {
-      collectionsRepo.remove(id) // 成员书事务内移回未分组
+      collectionsRepo.remove(id)
+      notifySpaceChanged()
     })
   )
 
@@ -62,7 +93,7 @@ export function registerLibraryHandlers(getWin: () => BrowserWindow | null): voi
   handle(
     'library:moveToCollection',
     wrap(({ bookIds, collectionId }: { bookIds: number[]; collectionId: number | null }) => {
-      libraryService.moveToCollection(bookIds, collectionId)
+      if (libraryService.moveToCollection(bookIds, collectionId)) notifySpaceChanged()
     })
   )
 

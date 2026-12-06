@@ -6,6 +6,32 @@
 import type { MessageKey } from './zh-CN';
 
 export const en = {
+  'space.title': 'Spaces',
+  'space.all': 'All files',
+  'space.collapse': 'Collapse',
+  'space.manage': 'Manage spaces',
+  'space.mangaRemoval': 'Delete comics',
+  'space.add': 'New space',
+  'space.rename': 'Rename',
+  'space.more': 'More options for {title}',
+  'space.remove': 'Delete space',
+  'space.settings': 'Space settings',
+  'space.assignment': 'Space assignment',
+  'space.collection': 'Collection',
+  'space.file': 'File',
+  'space.search': 'Search collections or files',
+  'space.destination': 'Choose a destination space',
+  'space.selected': 'Selected: {count}',
+  'space.hiddenSelected': '({count} outside these results)',
+  'space.moveSelected': 'Move selected',
+  'space.clearAssignment': 'Clear selected assignments',
+  'space.assignmentDone': 'Updated space assignments: {count}',
+  'space.onlyAll': 'All files only',
+  'space.empty': 'This space is empty',
+  'space.emptyLibrary': 'There are no collections or files to assign',
+  'space.removePrompt': 'Delete “{title}”? Its collections and files will still be available in All files.',
+  'space.importInterrupted': 'Imported {count} files. The destination was deleted. Choose a new destination.',
+
   // —— Common ——
   'common.cancel': 'Cancel',
   'common.confirm': 'OK',

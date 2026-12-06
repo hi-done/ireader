@@ -13,6 +13,7 @@ export interface BookRow {
   added_at: number
   last_opened_at: number | null
   collection_id: number | null
+  space_id: number | null
 }
 
 export interface NewBookInput {
@@ -22,6 +23,7 @@ export interface NewBookInput {
   addedAt: number
   /** 导入时直接归属的合集（可选） */
   collectionId?: number | null
+  spaceId?: number | null
   /** 导入时已知的总页数（CBZ 按图片条目统计）；缺省 0，由封面提交流程补写 */
   totalPages?: number
 }
@@ -42,10 +44,10 @@ export const booksRepo = {
   insert(input: NewBookInput): BookRow {
     const result = getDatabase()
       .prepare(
-        `INSERT INTO books (title, file_path, file_size, total_pages, cover_path, added_at, last_opened_at, collection_id)
-         VALUES (@title, @filePath, @fileSize, @totalPages, NULL, @addedAt, NULL, @collectionId)`
+        `INSERT INTO books (title, file_path, file_size, total_pages, cover_path, added_at, last_opened_at, collection_id, space_id)
+         VALUES (@title, @filePath, @fileSize, @totalPages, NULL, @addedAt, NULL, @collectionId, @spaceId)`
       )
-      .run({ totalPages: 0, collectionId: null, ...input })
+      .run({ totalPages: 0, collectionId: null, spaceId: null, ...input })
     return this.findById(Number(result.lastInsertRowid))!
   },
 
@@ -88,11 +90,24 @@ export const booksRepo = {
     tx()
   },
 
+  setSpace(id: number, spaceId: number | null): boolean {
+    return getDatabase()
+      .prepare('UPDATE books SET space_id = ? WHERE id = ? AND collection_id IS NULL')
+      .run(spaceId, id).changes > 0
+  },
+
   /** 批量移动书至合集（collectionId = NULL 表示移回未分组） */
   moveToCollection(ids: number[], collectionId: number | null): void {
-    const stmt = getDatabase().prepare('UPDATE books SET collection_id = ? WHERE id = ?')
-    const tx = getDatabase().transaction(() => {
-      for (const id of ids) stmt.run(collectionId, id)
+    const db = getDatabase()
+    const stmt = db.prepare(`
+      UPDATE books SET collection_id = @collectionId,
+        space_id = CASE WHEN @collectionId IS NULL
+          THEN (SELECT space_id FROM collections WHERE id = books.collection_id)
+          ELSE NULL END
+      WHERE id = @id AND collection_id IS NOT @collectionId
+    `)
+    const tx = db.transaction(() => {
+      for (const id of ids) stmt.run({ collectionId, id })
     })
     tx()
   },

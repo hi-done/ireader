@@ -126,6 +126,19 @@ const MIGRATIONS: Array<(db: Database.Database) => void> = [
       db.exec('ALTER TABLE reading_progress ADD COLUMN cover_single_page INTEGER;')
     }
   },
+  // v8: 用户空间与顶层项目归属
+  (db) => db.exec(`
+    CREATE TABLE spaces (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL UNIQUE,
+      created_at INTEGER NOT NULL
+    );
+    ALTER TABLE collections ADD COLUMN space_id INTEGER REFERENCES spaces(id) ON DELETE SET NULL;
+    ALTER TABLE books ADD COLUMN space_id INTEGER REFERENCES spaces(id) ON DELETE SET NULL
+      CHECK (collection_id IS NULL OR space_id IS NULL);
+    CREATE INDEX idx_collections_space_id ON collections(space_id);
+    CREATE INDEX idx_books_space_id ON books(space_id);
+  `),
 ]
 
 /**

@@ -1,10 +1,11 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Book } from '../../../../shared/types'
-import { ipc } from '../../../shared/ipc/ipc'
+import { ipc, IpcError } from '../../../shared/ipc/ipc'
 import { enqueueCovers, removeFromQueue } from '../services/coverQueue'
 import { useLibraryStore } from '../stores/library'
 
+import { localizeError } from '../../../shared/i18n/errors'
 import { t, tp } from '../../../shared/i18n/index'
 
 import { type Ref } from 'vue'
@@ -14,18 +15,30 @@ export function useLibraryBookActions(activeCollectionId: Ref<number | null>, sh
 
   // —— 导入（主页导入到未分组；合集视图内导入直接归属当前合集） ——
   async function onImportFiles() {
+    const collectionId = activeCollectionId.value
+    const spaceId = collectionId === null ? library.activeSpaceId : null
     const paths = await ipc.dialog.pickBookFiles()
-    if (paths && paths.length) await importAndReport(paths, activeCollectionId.value)
+    if (paths?.length) await importAndReport(paths, collectionId, spaceId)
   }
 
   async function onImportFolder() {
+    const collectionId = activeCollectionId.value
+    const spaceId = collectionId === null ? library.activeSpaceId : null
     const dir = await ipc.dialog.pickFolder()
-    if (dir) await importAndReport([dir], activeCollectionId.value)
+    if (dir) await importAndReport([dir], collectionId, spaceId)
   }
 
-  async function importAndReport(paths: string[], collectionId: number | null = null) {
-    const result = await library.importPaths(paths, collectionId)
+  async function importAndReport(paths: string[], collectionId: number | null, spaceId: number | null) {
+    const result = await library.importPaths(paths, collectionId, spaceId).catch((error: unknown) => {
+      showToast(error instanceof IpcError ? localizeError(error) : t('error.UNKNOWN'))
+      return null
+    })
+    if (!result) return
     enqueueCovers(result.added)
+    if (result.targetUnavailable) {
+      showToast(t('space.importInterrupted', { count: result.added.length }))
+      return
+    }
     const target = collectionId !== null ? library.collections.find((c) => c.id === collectionId) : null
     const count = result.added.length
     // 四组合：是否指定合集 × 是否有跳过

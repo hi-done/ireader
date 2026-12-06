@@ -3,10 +3,13 @@
     <header class="page-head">
       <button class="ghost" @click="router.push('/settings')">{{ t('common.back') }}</button>
       <h1>{{ t('manage.title') }}</h1>
-      <span class="head-meta">{{ t('manage.total', { count: library.books.length }) }}</span>
+      <div class="manage-switch" role="group" :aria-label="t('manage.title')">
+        <button type="button" :aria-pressed="showSpaces" @click="showSpaces = true">{{ t('space.manage') }}</button>
+        <button type="button" :aria-pressed="!showSpaces" @click="showSpaces = false">{{ t('space.mangaRemoval') }}</button>
+      </div>
     </header>
 
-    <div class="page-body">
+    <div :key="String(showSpaces)" class="page-body manage-panel" :class="{ 'space-page-body': showSpaces }">
       <!-- 首屏加载骨架（后台 silent refresh 不触发） -->
       <template v-if="initialLoading">
         <div class="skeleton skeleton-toolbar"></div>
@@ -17,6 +20,8 @@
         <p class="state-text">{{ loadError }}</p>
         <button class="primary" @click="load">{{ t('common.retry') }}</button>
       </div>
+
+      <SpaceManagePanel v-else-if="showSpaces" />
 
       <!-- 库空态 -->
       <div v-else-if="!library.books.length" class="state-wrap">
@@ -176,6 +181,7 @@ import type { CollectionFilter } from './services/libraryManage';
 import { removeFromQueue } from './services/coverQueue';
 import type { SelectOption } from '../../shared/ui/selectMenu';
 import SelectMenu from '../../shared/ui/SelectMenu.vue';
+import SpaceManagePanel from './components/SpaceManagePanel.vue'
 import BatchRemoveDialog from './components/BatchRemoveDialog.vue';
 import { t, tp } from '../../shared/i18n/index';
 import { localizeError } from '../../shared/i18n/errors';
@@ -188,6 +194,7 @@ const keyword = ref('')
 const collectionFilter = ref<CollectionFilter>('all')
 const selected = ref<number[]>([])
 const dialogOpen = ref(false)
+const showSpaces = ref(true)
 const initialLoading = ref(true)
 const loadError = ref('')
 const toast = ref('')
@@ -312,6 +319,12 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.manage-switch { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.manage-switch [aria-pressed="true"] { color: var(--brand); border-color: currentColor; }
+.manage-panel { animation: manage-panel-enter 180ms ease-out; }
+@keyframes manage-panel-enter { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .manage-panel { animation: none; } }
+
 .manage-view {
   height: 100vh;
   overflow-y: auto;
@@ -338,11 +351,7 @@ onUnmounted(() => {
   gap: 14px;
 }
 
-.head-meta {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--text-muted);
-}
+.page-body.space-page-body { max-width: 1120px; }
 
 /* —— 工具栏 —— */
 .toolbar {
@@ -502,9 +511,9 @@ onUnmounted(() => {
 }
 
 /* —— 选择条 —— */
-.selection-bar {
+.manage-view :deep(.selection-bar) {
   position: sticky;
-  bottom: 0;
+  bottom: 16px;
   margin-top: auto;
   display: flex;
   align-items: center;
@@ -518,18 +527,18 @@ onUnmounted(() => {
   box-shadow: var(--shadow-sm);
 }
 
-.selection-count {
+.manage-view :deep(.selection-count) {
   font-size: 12.5px;
   color: var(--text-secondary);
 }
 
-.selection-count em {
+.manage-view :deep(.selection-count em) {
   margin-left: 8px;
   font-style: normal;
   color: var(--text-muted);
 }
 
-.selection-actions {
+.manage-view :deep(.selection-actions) {
   display: flex;
   align-items: center;
   gap: 8px;

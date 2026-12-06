@@ -139,3 +139,21 @@ export function filterCollectionsByKeyword(
   }
   return collections.filter((c) => c.title.toLowerCase().includes(kw) || hit.has(c.id))
 }
+
+
+/** 按顶层项目归属筛选空间，合集成员继承合集的可见范围。 */
+export function filterLibraryBySpace(
+  books: Book[],
+  collections: Collection[],
+  spaceId: number | null,
+): { books: Book[]; collections: Collection[] } {
+  if (spaceId === null) return { books, collections }
+  const visibleCollections = collections.filter((collection) => collection.spaceId === spaceId)
+  const ids = new Set(visibleCollections.map((collection) => collection.id))
+  return {
+    books: books.filter((book) => book.collectionId === null
+      ? book.spaceId === spaceId
+      : ids.has(book.collectionId)),
+    collections: visibleCollections,
+  }
+}

@@ -1,6 +1,7 @@
 import { contextBridge,ipcRenderer } from 'electron';
 import type { AiProviderConfig,AiTestResult,AiTranslatePayload,AiTranslateResult,AiTranslationInput,AiTranslationRecord,Book,CaptureRegionRect,Collection,LibraryChangedPayload,LibraryImportResult,LibraryRemoveResult,ReaderOpenResult,ReadingProgress,ReadingStatsSummary,Result,Settings,UpdateCheckResult,UpdateProgress,UpdateStatus,WindowFullscreenState } from '../shared/types';
 
+import type { SpaceAssignment, SpaceBatchAssignment } from '../shared/types'
 import type { IpcArgs,IpcChannel,IpcReply } from '../shared/ipcContract';
 
 function invoke<C extends IpcChannel>(channel: C, ...args: IpcArgs<C>): Promise<IpcReply<C>> {
@@ -19,9 +20,10 @@ const ireaderApi = {
   library: {
     import: (
       paths: string[],
-      collectionId?: number | null
+      collectionId?: number | null,
+      spaceId?: number | null
     ): Promise<Result<LibraryImportResult>> =>
-      invoke('library:import', { paths, collectionId }),
+      invoke('library:import', { paths, collectionId, spaceId }),
     list: (): Promise<Result<Book[]>> => invoke('library:list'),
     remove: (bookId: number, deleteFile?: boolean): Promise<Result<void>> =>
       invoke('library:remove', { bookId, deleteFile }),
@@ -48,9 +50,17 @@ const ireaderApi = {
     saveProgress: (bookId: number, progress: ReadingProgress): Promise<Result<void>> =>
       invoke('reader:saveProgress', { bookId, progress }),
   },
+  space: {
+    list: () => invoke('space:list'),
+    create: (title: string) => invoke('space:create', { title }),
+    rename: (id: number, title: string) => invoke('space:rename', { id, title }),
+    remove: (id: number) => invoke('space:remove', { id }),
+    assignMany: (assignment: SpaceBatchAssignment) => invoke('space:assignMany', assignment),
+    assign: (assignment: SpaceAssignment) => invoke('space:assign', assignment),
+  },
   collection: {
-    create: (title: string): Promise<Result<Collection>> =>
-      invoke('collection:create', title),
+    create: (title: string, spaceId?: number | null): Promise<Result<Collection>> =>
+      invoke('collection:create', title, spaceId),
     list: (): Promise<Result<Collection[]>> => invoke('collection:list'),
     remove: (id: number): Promise<Result<void>> => invoke('collection:remove', { id }),
     rename: (id: number, title: string): Promise<Result<Collection>> =>

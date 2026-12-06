@@ -6,6 +6,32 @@
 import type { MessageKey } from './zh-CN';
 
 export const ja = {
+  'space.title': 'スペース',
+  'space.all': 'すべてのファイル',
+  'space.collapse': '閉じる',
+  'space.manage': 'スペース管理',
+  'space.mangaRemoval': '漫画の削除',
+  'space.add': 'スペースを追加',
+  'space.rename': '名前を変更',
+  'space.more': '{title} のその他の操作',
+  'space.remove': 'スペースを削除',
+  'space.settings': 'スペース設定',
+  'space.assignment': 'スペースの割り当て',
+  'space.collection': 'コレクション',
+  'space.file': 'ファイル',
+  'space.search': 'コレクションやファイルを検索',
+  'space.destination': '移動先のスペースを選択',
+  'space.selected': '{count} 件を選択中',
+  'space.hiddenSelected': '（検索結果に含まれない項目が {count} 件）',
+  'space.moveSelected': '選択項目を移動',
+  'space.clearAssignment': '選択項目の割り当てを解除',
+  'space.assignmentDone': '{count} 件のスペースを更新しました',
+  'space.onlyAll': 'すべてのファイルのみ',
+  'space.empty': 'このスペースは空です',
+  'space.emptyLibrary': '割り当て可能なコレクションやファイルがありません',
+  'space.removePrompt': '「{title}」を削除しますか？コレクションとファイルは「すべてのファイル」に残ります。',
+  'space.importInterrupted': '{count} 件をインポートしました。インポート先が削除されたため、選び直してください。',
+
   // —— 共通 ——
   'common.cancel': 'キャンセル',
   'common.confirm': 'OK',

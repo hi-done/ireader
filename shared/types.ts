@@ -47,14 +47,40 @@ export interface Book {
   addedAt: number
   lastOpenedAt: number | null
   collectionId: number | null // 所属合集；null = 未分组
+  spaceId: number | null
   missing: boolean
   progress: ReadingProgress | null
 }
 
 export interface Collection {
+  spaceId: number | null
   id: number
   title: string
   createdAt: number
+}
+
+/** 用户创建的空间。 */
+export interface Space {
+  id: number
+  title: string
+  createdAt: number
+}
+
+/** 顶层项目的归属，null 表示仅在「全部文件」显示。 */
+export interface SpaceAssignmentTarget {
+  target: 'collection' | 'book'
+  id: number
+}
+
+/** 单项分配，null 表示仅在「全部文件」显示。 */
+export interface SpaceAssignment extends SpaceAssignmentTarget {
+  spaceId: number | null
+}
+
+/** 将多个顶层项目分配至同一个空间。 */
+export interface SpaceBatchAssignment {
+  targets: SpaceAssignmentTarget[]
+  spaceId: number | null
 }
 
 /** 界面语言偏好；system = 跟随操作系统语言 */
@@ -152,6 +178,7 @@ export function fail<T = never>(code: ErrorCode, message: string): Result<T> {
 export interface LibraryImportResult {
   added: Book[]
   skipped: number
+  targetUnavailable?: true
 }
 
 /** 批量移除结果（library:removeMany 返回） */
@@ -183,6 +210,7 @@ export interface WindowFullscreenState {
 }
 
 export type LibraryChangedPayload =
+  | { type: 'spaceChanged' }
   | { type: 'added'; bookIds: number[] }
   | { type: 'coverReady'; bookIds: number[] }
   | { type: 'removed'; bookIds: number[] }

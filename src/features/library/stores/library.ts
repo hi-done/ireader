@@ -1,9 +1,9 @@
 import { defineStore } from 'pinia';
 import { computed,ref,watch } from 'vue';
-import type { Book,Collection,SortBy,SortOrder } from '../../../../shared/types';
+import type { Book,Collection,SortBy,SortOrder,Space,SpaceBatchAssignment } from '../../../../shared/types';
 import { appLocale } from '../../../shared/i18n/index';
 import { ipc } from '../../../shared/ipc/ipc';
-import { filterCollectionsByKeyword,sortBooks,sortCollections } from '../services/libraryList';
+import { filterCollectionsByKeyword,filterLibraryBySpace,sortBooks,sortCollections } from '../services/libraryList';
 
 const SORT_PREF_KEY = 'ireader.sort'
 const SORT_BY_VALUES: SortBy[] = ['lastOpenedAt', 'addedAt', 'title']
@@ -30,7 +30,11 @@ function loadSortPref(): { sortBy: SortBy; sortOrder: SortOrder } {
 export const useLibraryStore = defineStore('library', () => {
   const books = ref<Book[]>([])
   const collections = ref<Collection[]>([])
+  const spaces = ref<Space[]>([])
+  const activeSpaceId = ref<number | null>(null)
   const keyword = ref('')
+  let refreshSequence = 0
+  let pendingForeground = 0
   const sortPref = loadSortPref()
   const sortBy = ref<SortBy>(sortPref.sortBy)
   const sortOrder = ref<SortOrder>(sortPref.sortOrder)
@@ -49,9 +53,12 @@ export const useLibraryStore = defineStore('library', () => {
     }
   })
 
+  const spaceLibrary = computed(() => filterLibraryBySpace(books.value, collections.value, activeSpaceId.value))
+
   const filteredBooks = computed(() => {
     const kw = keyword.value.trim().toLowerCase()
-    const list = kw ? books.value.filter((b) => b.title.toLowerCase().includes(kw)) : books.value
+    const source = spaceLibrary.value.books
+    const list = kw ? source.filter((b) => b.title.toLowerCase().includes(kw)) : source
     // 传界面语言：切语言时 computed 自动重排为对应 collation
     return sortBooks(list, sortBy.value, sortOrder.value, appLocale.value)
   })
@@ -59,8 +66,8 @@ export const useLibraryStore = defineStore('library', () => {
   /** 主页合集卡：关键字命中合集名或集内书名时保留，并按当前排序偏好排列 */
   const sortedCollections = computed(() =>
     sortCollections(
-      filterCollectionsByKeyword(collections.value, books.value, keyword.value),
-      books.value,
+      filterCollectionsByKeyword(spaceLibrary.value.collections, spaceLibrary.value.books, keyword.value),
+      spaceLibrary.value.books,
       sortBy.value,
       sortOrder.value,
       appLocale.value
@@ -69,20 +76,52 @@ export const useLibraryStore = defineStore('library', () => {
 
   /** silent=true 时不触发整页 loading（用于后台事件驱动的刷新） */
   async function refresh(options: { silent?: boolean } = {}) {
-    if (!options.silent) loading.value = true
+    const sequence = ++refreshSequence
+    if (!options.silent) {
+      pendingForeground++
+      loading.value = true
+    }
     try {
-      books.value = await ipc.library.list()
-      collections.value = await ipc.collection.list()
+      const [nextBooks, nextCollections, nextSpaces] = await Promise.all([
+        ipc.library.list(), ipc.collection.list(), ipc.space.list(),
+      ])
+      if (sequence !== refreshSequence) return
+      books.value = nextBooks
+      collections.value = nextCollections
+      spaces.value = nextSpaces
+      if (activeSpaceId.value !== null && !nextSpaces.some((space) => space.id === activeSpaceId.value)) {
+        activeSpaceId.value = null
+      }
     } finally {
-      if (!options.silent) loading.value = false
+      if (!options.silent) loading.value = --pendingForeground > 0
     }
   }
 
   // —— 合集 ——
-  async function createCollection(title: string): Promise<Collection> {
-    const created = await ipc.collection.create(title)
-    collections.value = [created, ...collections.value]
+  async function createCollection(title: string, spaceId: number | null = activeSpaceId.value): Promise<Collection> {
+    const created = await ipc.collection.create(title, spaceId)
+    await refresh({ silent: true })
     return created
+  }
+
+  async function createSpace(title: string) {
+    await ipc.space.create(title)
+    await refresh({ silent: true })
+  }
+
+  async function renameSpace(id: number, title: string) {
+    await ipc.space.rename(id, title)
+    await refresh({ silent: true })
+  }
+
+  async function removeSpace(id: number) {
+    await ipc.space.remove(id)
+    await refresh({ silent: true })
+  }
+
+  async function assignSpaces(assignment: SpaceBatchAssignment) {
+    await ipc.space.assignMany(assignment)
+    await refresh({ silent: true })
   }
 
   /** 重命名合集：只 patch 命中的标题，保留对象既有字段（collection:list 返回 DB 行，整条替换会丢结构） */
@@ -96,23 +135,17 @@ export const useLibraryStore = defineStore('library', () => {
   /** 解散合集：成员书移回未分组，本地同步更新书的归属 */
   async function dissolveCollection(id: number) {
     await ipc.collection.remove(id)
-    books.value = books.value.map((b) =>
-      b.collectionId === id ? { ...b, collectionId: null } : b
-    )
-    collections.value = collections.value.filter((c) => c.id !== id)
+    await refresh({ silent: true })
   }
 
   /** 移动书至合集（collectionId = null 移回未分组），本地同步 */
   async function moveToCollection(bookIds: number[], collectionId: number | null) {
     await ipc.library.moveToCollection(bookIds, collectionId)
-    const idSet = new Set(bookIds)
-    books.value = books.value.map((b) =>
-      idSet.has(b.id) ? { ...b, collectionId } : b
-    )
+    await refresh({ silent: true })
   }
 
-  async function importPaths(paths: string[], collectionId?: number | null) {
-    const result = await ipc.library.import(paths, collectionId)
+  async function importPaths(paths: string[], collectionId?: number | null, spaceId?: number | null) {
+    const result = await ipc.library.import(paths, collectionId, spaceId)
     await refresh()
     return result
   }
@@ -148,7 +181,7 @@ export const useLibraryStore = defineStore('library', () => {
   function subscribeChanges() {
     if (unsubscribe) return
     unsubscribe = ipc.library.onChanged(() => {
-      void refresh({ silent: true })
+      void refresh({ silent: true }).catch(() => undefined)
     })
   }
 
@@ -160,6 +193,13 @@ export const useLibraryStore = defineStore('library', () => {
   return {
     books,
     collections,
+    spaces,
+    activeSpaceId,
+    spaceLibrary,
+    createSpace,
+    renameSpace,
+    removeSpace,
+    assignSpaces,
     keyword,
     sortBy,
     sortOrder,

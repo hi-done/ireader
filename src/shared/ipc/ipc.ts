@@ -9,6 +9,8 @@
 // 对应设计文档 §6.1
 import type { AiProviderConfig,AiTranslatePayload,AiTranslationInput,AppError,CaptureRegionRect,ReadingProgress,Result,Settings } from '../../../shared/types';
 
+import type { SpaceAssignment, SpaceBatchAssignment } from '../../../shared/types'
+
 export class IpcError extends Error {
   code: AppError['code']
   constructor(error: AppError) {
@@ -33,8 +35,8 @@ export const ipc = {
     pickFolder: () => unwrap(api().dialog.pickFolder()),
   },
   library: {
-    import: (paths: string[], collectionId?: number | null) =>
-      unwrap(api().library.import(paths, collectionId)),
+    import: (paths: string[], collectionId?: number | null, spaceId?: number | null) =>
+      unwrap(api().library.import(paths, collectionId, spaceId)),
     list: () => unwrap(api().library.list()),
     remove: (bookId: number, deleteFile?: boolean) =>
       unwrap(api().library.remove(bookId, deleteFile)),
@@ -56,8 +58,16 @@ export const ipc = {
     submit: (bookId: number, image: ArrayBuffer, numPages: number) =>
       unwrap(api().cover.submit(bookId, image, numPages)),
   },
+  space: {
+    list: () => unwrap(api().space.list()),
+    create: (title: string) => unwrap(api().space.create(title)),
+    rename: (id: number, title: string) => unwrap(api().space.rename(id, title)),
+    remove: (id: number) => unwrap(api().space.remove(id)),
+    assignMany: (assignment: SpaceBatchAssignment) => unwrap(api().space.assignMany(assignment)),
+    assign: (assignment: SpaceAssignment) => unwrap(api().space.assign(assignment)),
+  },
   collection: {
-    create: (title: string) => unwrap(api().collection.create(title)),
+    create: (title: string, spaceId?: number | null) => unwrap(api().collection.create(title, spaceId)),
     list: () => unwrap(api().collection.list()),
     remove: (id: number) => unwrap(api().collection.remove(id)),
     rename: (id: number, title: string) => unwrap(api().collection.rename(id, title)),

@@ -1,7 +1,28 @@
 <template>
-  <div class="library-view">
+  <div class="library-shell" :class="{ 'spaces-open': spacesVisible }">
+    <div class="sidebar-slot" :inert="!spacesVisible">
+      <SpaceSidebar
+        class="home-glass"
+        :spaces="library.spaces" :active-id="library.activeSpaceId"
+        @close="closeSpaces" @select="library.activeSpaceId = $event"
+      />
+    </div>
+    <div class="library-view">
     <header v-if="!activeCollection" class="home-head">
-      <h1>{{ t('library.title') }}</h1>
+      <div class="home-heading">
+        <h1>
+          <button
+            ref="spaceTrigger" class="space-trigger" type="button" :aria-expanded="spacesVisible"
+            aria-controls="library-spaces" @click="spacesOpen = !spacesOpen"
+          >
+            {{ t('library.title') }}
+            <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="m8 5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+        </h1>
+        <span v-if="activeSpaceTitle" class="active-space" :title="activeSpaceTitle">{{ activeSpaceTitle }}</span>
+      </div>
       <div class="home-head-actions">
         <button class="btn-primary" @click="onImportFiles">{{ t('library.import') }}</button>
         <button @click="onImportFolder">{{ t('library.importFolder') }}</button>
@@ -45,10 +66,13 @@
       </div>
     </header>
 
-    <RecentReadingHero v-if="!activeCollection && !library.loading && recentBook" :book="recentBook" @open="openBook" />
+    <Transition name="space-content" mode="out-in" @before-leave="disableLeavingContent">
+      <RecentReadingHero v-if="!activeCollection && !library.loading && recentBook"
+        :key="library.activeSpaceId ?? 'all'" :book="recentBook" @open="openBook" />
+    </Transition>
 
     <!-- 工具行：搜索 / 排序 / 新建合集 -->
-    <div v-if="!activeCollection" class="toolbar home-toolbar">
+    <div v-if="!activeCollection" class="toolbar home-toolbar home-glass">
       <div class="home-search">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
           <circle cx="10.8" cy="10.8" r="6.8" stroke="currentColor" stroke-width="1.7" />
@@ -128,36 +152,41 @@
       </aside>
     </div>
 
-    <!-- 主页：合集卡片始终排在图书卡片之前，两类各自走当前排序偏好 -->
-    <section
-      v-else-if="ungroupedBooks.length || library.sortedCollections.length"
-      class="book-grid"
-    >
-      <CollectionCard
-        v-for="c in library.sortedCollections"
-        :key="'c' + c.id"
-        :collection="c"
-        :books="booksInCollection(c.id)"
-        @open="openCollection"
-      />
-      <BookCard
-        v-for="book in ungroupedBooks"
-        :key="book.id"
-        :book="book"
-        @open="openBook"
-        @remove="askRemove"
-        @rename="askRename"
-        @move="askMove"
-      />
-    </section>
+    <template v-else>
+      <Transition name="space-content" mode="out-in" @before-leave="disableLeavingContent">
+        <!-- 主页：合集卡片始终排在图书卡片之前，两类各自走当前排序偏好 -->
+        <section
+          v-if="ungroupedBooks.length || library.sortedCollections.length"
+          :key="library.activeSpaceId ?? 'all'"
+          class="book-grid"
+        >
+          <CollectionCard
+            v-for="c in library.sortedCollections"
+            :key="'c' + c.id"
+            :collection="c"
+            :books="booksInCollection(c.id)"
+            @open="openCollection"
+          />
+          <BookCard
+            v-for="book in ungroupedBooks"
+            :key="book.id"
+            :book="book"
+            @open="openBook"
+            @remove="askRemove"
+            @rename="askRename"
+            @move="askMove"
+          />
+        </section>
 
-    <section v-else class="state-tip empty">
-      <p>{{ library.keyword ? t('library.empty.noMatch') : t('library.empty.title') }}</p>
-      <div v-if="!library.keyword" class="empty-actions">
-        <button class="btn-primary" @click="onImportFiles">{{ t('library.importPlain') }}</button>
-        <button class="ghost" @click="onImportFolder">{{ t('library.importFolder') }}</button>
-      </div>
-    </section>
+        <section v-else class="state-tip empty" :key="'empty-' + library.activeSpaceId">
+          <p>{{ library.keyword ? t('library.empty.noMatch') : t(library.activeSpaceId === null ? 'library.empty.title' : 'space.empty') }}</p>
+          <div v-if="!library.keyword" class="empty-actions">
+            <button class="btn-primary" @click="onImportFiles">{{ t('library.importPlain') }}</button>
+            <button class="ghost" @click="onImportFolder">{{ t('library.importFolder') }}</button>
+          </div>
+        </section>
+      </Transition>
+    </template>
 
     <footer v-if="coverQueueState.pending > 0" class="cover-progress">
       {{
@@ -231,11 +260,12 @@
     <!-- 从主页多选添加到当前合集 -->
     <AddBooksDialog
       v-if="activeCollection && addFromHome"
-      :books="ungroupedBooks"
+      :books="library.books.filter((book) => book.collectionId === null)"
       :collection-title="activeCollection.title"
       @close="addFromHome = false"
       @confirm="confirmAddFromHome"
     />
+    </div>
   </div>
 </template>
 
@@ -251,6 +281,7 @@ import { useLibraryStore } from './stores/library';
 import { coverQueueState, enqueueCovers } from './services/coverQueue';
 import type { SelectOption } from '../../shared/ui/selectMenu';
 import SelectMenu from '../../shared/ui/SelectMenu.vue';
+import SpaceSidebar from './components/SpaceSidebar.vue'
 import RecentReadingHero from './components/RecentReadingHero.vue'
 import BookCard from './components/BookCard.vue';
 import ContinueReadingBook from './components/ContinueReadingBook.vue';
@@ -266,7 +297,7 @@ import { compareTitles, findRecentBook } from './services/libraryList';
 
 
 const library = useLibraryStore()
-const recentBook = computed(() => findRecentBook(library.books))
+const recentBook = computed(() => findRecentBook(library.spaceLibrary.books))
 const route = useRoute()
 
 // 排序下拉选项：value 与 SortBy 对齐，SelectMenu 泛型据此推断
@@ -315,6 +346,20 @@ const activeCollectionId = ref<number | null>(null)
 const activeCollection = computed(
   () => library.collections.find((c) => c.id === activeCollectionId.value) ?? null
 )
+
+const spacesOpen = ref(false)
+const spacesVisible = computed(() => spacesOpen.value && !activeCollection.value)
+const activeSpaceTitle = computed(() => library.spaces.find((space) => space.id === library.activeSpaceId)?.title)
+const spaceTrigger = ref<HTMLButtonElement | null>(null)
+
+function closeSpaces() {
+  spacesOpen.value = false
+  spaceTrigger.value?.focus()
+}
+
+function disableLeavingContent(element: Element) {
+  if (element instanceof HTMLElement) element.inert = true
+}
 
 /** 主页网格中的书：仅未分组，走用户排序偏好（filteredBooks 已排序） */
 const ungroupedBooks = computed(() => library.filteredBooks.filter((b) => !b.collectionId))
@@ -414,13 +459,45 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-.library-view {
-  display: flex;
-  flex-direction: column;
+.library-shell {
+  display: grid;
+  grid-template-columns: 0px minmax(0, 1fr);
   height: 100vh;
+  transition: grid-template-columns 220ms ease;
+  --sidebar-width: min(220px, 30vw);
+
   /* 整窗背景：主题纱罩 + bg001.jpg 铺满 + 底色兜底（阅读页不受影响，自覆恒黑） */
   background: var(--page-veil), url('/bg001.jpg') center / cover no-repeat, var(--bg);
   color: var(--text);
+}
+
+.library-shell.spaces-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+.library-view {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  container-type: inline-size;
+}
+.sidebar-slot { min-width: 0; overflow: hidden; opacity: 0; transition: opacity 220ms ease; }
+.sidebar-slot > * { width: calc(var(--sidebar-width) - 16px); }
+.spaces-open .sidebar-slot { opacity: 1; }
+.home-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+.active-space { max-width: min(220px, 60cqw); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.space-trigger {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 0; font: inherit; color: inherit; background: transparent; border: 0; text-align: start;
+}
+.space-trigger svg {
+  width: 20px; height: 20px; flex: none; color: var(--text-muted); transition: transform 220ms ease;
+}
+.space-trigger[aria-expanded='true'] svg { transform: rotate(180deg); }
+.space-content-enter-active { transition: opacity 180ms ease; }
+.space-content-leave-active { transition: opacity 100ms ease; }
+.space-content-enter-from { opacity: 0; }
+.space-content-leave-to { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .library-shell, .sidebar-slot, .space-trigger svg, .space-content-enter-active, .space-content-leave-active { transition: none; }
 }
 
 .home-head {
@@ -714,17 +791,12 @@ onUnmounted(() => {
   color: var(--text);
 }
 
-/* 主页工具栏独立成面，避免改变合集工具行。 */
-.home-toolbar {
+.home-glass {
   --toolbar-accent: #6257bd;
   --toolbar-tint: rgba(98, 87, 189, 0.08);
   --toolbar-line: rgba(111, 113, 178, 0.2);
   --toolbar-control: rgba(255, 255, 255, 0.38);
-  min-height: 58px;
   box-sizing: border-box;
-  margin: 16px 40px 0;
-  padding: 8px 14px;
-  gap: 12px;
   border: 1px solid rgba(255, 255, 255, 0.68);
   border-radius: 20px;
   background:
@@ -739,7 +811,7 @@ onUnmounted(() => {
     0 2px 6px rgba(59, 70, 126, 0.05);
 }
 
-:global(:root[data-theme='dark']) .home-toolbar {
+:global(:root[data-theme='dark']) .home-glass {
   --toolbar-accent: #b5aaff;
   --toolbar-tint: rgba(177, 165, 255, 0.14);
   --toolbar-line: rgba(190, 199, 245, 0.2);
@@ -752,6 +824,13 @@ onUnmounted(() => {
     inset 0 1px 0 rgba(241, 243, 255, 0.14),
     inset 0 -1px 0 rgba(8, 9, 20, 0.25),
     0 12px 30px rgba(0, 0, 0, 0.26);
+}
+
+.home-toolbar {
+  min-height: 58px;
+  margin: 16px 40px 0;
+  padding: 8px 14px;
+  gap: 12px;
 }
 
 .home-search {
@@ -860,7 +939,7 @@ onUnmounted(() => {
   outline-offset: 2px;
 }
 
-@media (max-width: 900px) {
+@container (max-width: 900px) {
   .home-toolbar { flex-wrap: wrap; }
   .home-search { max-width: none; flex-basis: 100%; }
   .home-toolbar .result-count { order: 1; max-width: none; }

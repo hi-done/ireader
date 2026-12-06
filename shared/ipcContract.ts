@@ -1,10 +1,18 @@
 import type { AiProviderConfig, AiTestResult, AiTranslatePayload, AiTranslateResult, AiTranslationInput, AiTranslationRecord, Book, CaptureRegionRect, Collection, LibraryImportResult, LibraryRemoveResult, ReaderOpenResult, ReadingProgress, ReadingStatsSummary, Result, Settings, UpdateCheckResult, UpdateStatus } from './types'
 
 /** Invoke channels shared by the main process and preload bridge. */
+import type { Space, SpaceAssignment, SpaceBatchAssignment } from './types'
+
 export interface IpcContract {
+  'space:list': { args: []; result: Space[] }
+  'space:create': { args: [payload: { title: string }]; result: Space }
+  'space:rename': { args: [payload: { id: number; title: string }]; result: Space }
+  'space:remove': { args: [payload: { id: number }]; result: void }
+  'space:assignMany': { args: [payload: SpaceBatchAssignment]; result: void }
+  'space:assign': { args: [payload: SpaceAssignment]; result: void }
   'dialog:pickBookFiles': { args: []; result: string[] | null }
   'dialog:pickFolder': { args: []; result: string | null }
-  'library:import': { args: [payload: { paths: string[]; collectionId?: number | null }]; result: LibraryImportResult }
+  'library:import': { args: [payload: { paths: string[]; collectionId?: number | null; spaceId?: number | null }]; result: LibraryImportResult }
   'library:list': { args: []; result: Book[] }
   'library:remove': { args: [payload: { bookId: number; deleteFile?: boolean }]; result: void }
   'library:removeMany': { args: [payload: { bookIds: number[]; deleteFile?: boolean }]; result: LibraryRemoveResult }
@@ -13,7 +21,7 @@ export interface IpcContract {
   'library:moveToCollection': { args: [payload: { bookIds: number[]; collectionId: number | null }]; result: void }
   'reader:open': { args: [payload: { bookId: number }]; result: ReaderOpenResult }
   'reader:saveProgress': { args: [payload: { bookId: number; progress: ReadingProgress }]; result: void }
-  'collection:create': { args: [payload: string]; result: Collection }
+  'collection:create': { args: [title: string, spaceId?: number | null]; result: Collection }
   'collection:list': { args: []; result: Collection[] }
   'collection:remove': { args: [payload: { id: number }]; result: void }
   'collection:rename': { args: [payload: { id: number; title: string }]; result: Collection }

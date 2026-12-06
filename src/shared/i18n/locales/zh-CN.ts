@@ -2,6 +2,32 @@
 // 键规范见 specs/多语言界面切换设计方案-20261021.md §4.2：扁平点分层、{name} 插值、复数键成对
 
 export const zhCN = {
+  'space.title': '空间',
+  'space.all': '全部文件',
+  'space.collapse': '收起',
+  'space.manage': '空间管理',
+  'space.mangaRemoval': '漫画删除',
+  'space.add': '新增空间',
+  'space.rename': '重命名',
+  'space.more': '{title} 的更多操作',
+  'space.remove': '删除空间',
+  'space.settings': '空间设置',
+  'space.assignment': '空间分配',
+  'space.collection': '合集',
+  'space.file': '文件',
+  'space.search': '搜索合集或文件',
+  'space.destination': '选择目标空间',
+  'space.selected': '已选 {count} 项',
+  'space.hiddenSelected': '（{count} 项不在当前结果中）',
+  'space.moveSelected': '批量移入',
+  'space.clearAssignment': '批量解除归属',
+  'space.assignmentDone': '已更新 {count} 项的空间归属',
+  'space.onlyAll': '仅全部文件',
+  'space.empty': '此空间暂无内容',
+  'space.emptyLibrary': '暂无可分配的合集或文件',
+  'space.removePrompt': '删除「{title}」？其中的合集和文件仍可在「全部文件」查看。',
+  'space.importInterrupted': '已导入 {count} 本。导入目标已删除，请重新选择目标。',
+
   // —— 通用 ——
   'common.cancel': '取消',
   'common.confirm': '确定',

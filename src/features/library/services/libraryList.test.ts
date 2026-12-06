@@ -1,6 +1,6 @@
 import { describe,expect,it } from 'vitest';
 import type { Book,Collection } from '../../../../shared/types';
-import { compareTitles,filterCollectionsByKeyword,findRecentBook,sortBooks,sortCollections,titleCollator } from './libraryList';
+import { compareTitles,filterCollectionsByKeyword,filterLibraryBySpace,findRecentBook,sortBooks,sortCollections,titleCollator } from './libraryList';
 
 /** 构造测试用图书：只关心排序相关字段，其余取最小默认值 */
 function book(overrides: Partial<Book> & Pick<Book, 'id' | 'title'>): Book {
@@ -13,6 +13,7 @@ function book(overrides: Partial<Book> & Pick<Book, 'id' | 'title'>): Book {
     addedAt: 0,
     lastOpenedAt: null,
     collectionId: null,
+    spaceId: null,
     missing: false,
     progress: null,
     ...overrides,
@@ -20,7 +21,7 @@ function book(overrides: Partial<Book> & Pick<Book, 'id' | 'title'>): Book {
 }
 
 function collection(id: number, title: string, createdAt: number): Collection {
-  return { id, title, createdAt }
+  return { id, title, createdAt, spaceId: null }
 }
 
 describe('findRecentBook', () => {
@@ -278,5 +279,34 @@ describe('filterCollectionsByKeyword', () => {
     const result = filterCollectionsByKeyword(collections, books, '')
     expect(result).not.toBe(collections)
     expect(ids(collections)).toEqual([1, 2])
+  })
+})
+
+
+describe('filterLibraryBySpace', () => {
+  const first = { ...collection(1, '合集 A', 0), spaceId: 1 }
+  const second = { ...collection(2, '合集 B', 0), spaceId: 2 }
+  const member = book({ id: 1, title: '成员', collectionId: 1, lastOpenedAt: 10 })
+  const independent = book({ id: 2, title: '独立文件', spaceId: 2, lastOpenedAt: 20 })
+  const unassigned = book({ id: 3, title: '未分配' })
+
+  it('全部文件保留全部项目，自定义空间只包含其合集、成员和独立文件', () => {
+    const books = [member, independent, unassigned]
+    const collections = [first, second]
+    expect(filterLibraryBySpace(books, collections, null)).toEqual({ books, collections })
+    expect(filterLibraryBySpace(books, collections, 1)).toEqual({ books: [member], collections: [first] })
+    expect(filterLibraryBySpace(books, collections, 2)).toEqual({ books: [independent], collections: [second] })
+    expect(filterLibraryBySpace(books, collections, 3)).toEqual({ books: [], collections: [] })
+  })
+
+  it('合集改派后成员随之切换，最近阅读与搜索只在新空间命中', () => {
+    const moved = { ...first, spaceId: 2 }
+    const books = [member, independent]
+    const oldScope = filterLibraryBySpace(books, [moved], 1)
+    const newScope = filterLibraryBySpace(books, [moved], 2)
+    expect(findRecentBook(oldScope.books)).toBeNull()
+    expect(findRecentBook(newScope.books)).toBe(independent)
+    expect(filterCollectionsByKeyword(oldScope.collections, oldScope.books, '成员')).toEqual([])
+    expect(filterCollectionsByKeyword(newScope.collections, newScope.books, '成员')).toEqual([moved])
   })
 })

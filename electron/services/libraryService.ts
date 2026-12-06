@@ -6,7 +6,9 @@ import path from 'node:path'
 import { booksRepo, type BookRow } from '../db/repos/booksRepo'
 import { collectionsRepo } from '../db/repos/collectionsRepo'
 import { progressRepo, toReadingProgress } from '../db/repos/progressRepo'
-import type { Book } from '../../shared/types'
+import { spacesRepo } from '../db/repos/spacesRepo'
+import { spaceService } from './spaceService'
+import type { Book, LibraryImportResult } from '../../shared/types'
 import { getCoverUrl } from './coverService'
 import { countPages as countCbzPages } from './cbzService'
 import { countPages as countMobiPages } from './mobiService'
@@ -68,6 +70,7 @@ function rowToBook(row: BookRow): Book {
     addedAt: row.added_at,
     lastOpenedAt: row.last_opened_at,
     collectionId: row.collection_id,
+    spaceId: row.space_id,
     missing,
     progress: progressRow ? toReadingProgress(progressRow) : null,
   }
@@ -81,8 +84,13 @@ export const libraryService = {
    */
   async importPaths(
     inputPaths: string[],
-    collectionId: number | null = null
-  ): Promise<{ added: Book[]; skipped: number }> {
+    collectionId: number | null = null,
+    spaceId: number | null = null
+  ): Promise<LibraryImportResult> {
+    if (collectionId !== null && spaceId !== null) {
+      throw { code: 'INVALID_PARAMS', message: '导入只能指定合集或空间' }
+    }
+    spaceService.validateSelection(spaceId)
     if (collectionId !== null && !collectionsRepo.exists(collectionId)) {
       throw { code: 'FILE_NOT_FOUND', message: 'collection not found' }
     }
@@ -109,12 +117,22 @@ export const libraryService = {
           )
         }
       }
+      if ((collectionId !== null && !collectionsRepo.exists(collectionId)) ||
+          (spaceId !== null && !spacesRepo.find(spaceId))) {
+        return { added, skipped, targetUnavailable: true }
+      }
+      // 格式解析期间其他导入可能已经写入同一路径。
+      if (booksRepo.findByPath(filePath)) {
+        skipped++
+        continue
+      }
       const row = booksRepo.insert({
         title,
         filePath,
         fileSize: stat.size,
         addedAt: Date.now(),
         collectionId,
+        spaceId,
         totalPages,
       })
       added.push(rowToBook(row))

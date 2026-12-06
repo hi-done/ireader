@@ -94,7 +94,9 @@ export function useCollectionActions(activeCollectionId: Ref<number | null>, act
     const book = movingBook.value
     movingBook.value = null
     if (!book) return
-    const created = await library.createCollection(title)
+    const created = await library.createCollection(title, book.collectionId === null
+      ? book.spaceId
+      : library.collections.find((collection) => collection.id === book.collectionId)?.spaceId ?? null)
     await library.moveToCollection([book.id], created.id)
     showToast(t('library.toast.createdAndMoved', { title, book: book.title }))
   }
