@@ -18,6 +18,8 @@ function hasColumn(db: Database.Database, table: string, column: string): boolea
   return columns.some((c) => c.name === column)
 }
 
+const SPACE_SCHEMA_VERSION = 8
+
 const MIGRATIONS: Array<(db: Database.Database) => void> = [
   // v1: 初始建表
   (db) => {
@@ -141,6 +143,23 @@ const MIGRATIONS: Array<(db: Database.Database) => void> = [
   `),
 ]
 
+/** 识别旧版写低版本号后遗留的完整 v8 结构。 */
+function hasSpaceSchema(db: Database.Database): boolean {
+  const rows = db.prepare(`
+    SELECT name, sql FROM sqlite_schema
+    WHERE name IN ('spaces', 'books', 'collections', 'idx_books_space_id', 'idx_collections_space_id')
+  `).all() as Array<{ name: string; sql: string }>
+  const schema = new Map(rows.map(({ name, sql }) => [name, sql.toLowerCase().replace(/\s+/g, ' ')]))
+  const spaceReference = 'space_id integer references spaces(id) on delete set null'
+  return !!(
+    schema.get('spaces')?.includes('id integer primary key autoincrement, title text not null unique, created_at integer not null') &&
+    schema.get('books')?.includes(spaceReference + ' check (collection_id is null or space_id is null)') &&
+    schema.get('collections')?.includes(spaceReference) &&
+    schema.get('idx_books_space_id')?.endsWith(' on books(space_id)') &&
+    schema.get('idx_collections_space_id')?.endsWith(' on collections(space_id)')
+  )
+}
+
 /**
  * 初始化数据库连接，并按 PRAGMA user_version 顺序执行增量迁移。
  * @param userDataDir Electron app.getPath('userData') 返回的目录
@@ -152,19 +171,26 @@ export function initDatabase(userDataDir: string): Database.Database {
   const dbPath = path.join(userDataDir, 'library.db')
 
   const instance = new Database(dbPath)
-  instance.pragma('journal_mode = WAL')
-  instance.pragma('foreign_keys = ON')
+  try {
+    instance.pragma('journal_mode = WAL')
+    instance.pragma('foreign_keys = ON')
 
-  const currentVersion = instance.pragma('user_version', { simple: true }) as number
-  // 迁移与版本号写入必须同一事务：否则中途被强杀会留下「schema 已改、user_version 未涨」的
-  // 半迁移状态（SQLite 的 DDL 本身是事务性的，这里只是把两者绑到一起）
-  const migrate = instance.transaction(() => {
-    for (let v = currentVersion; v < MIGRATIONS.length; v++) {
-      MIGRATIONS[v](instance)
-    }
-    instance.pragma(`user_version = ${MIGRATIONS.length}`)
-  })
-  migrate()
+    // 写锁内读版本，避免同时启动的实例重复迁移。DDL 与版本号随同一事务提交。
+    instance.transaction(() => {
+      const currentVersion = instance.pragma('user_version', { simple: true }) as number
+      if (currentVersion >= MIGRATIONS.length) return
+
+      for (let version = currentVersion + 1; version <= MIGRATIONS.length; version++) {
+        // 旧版可能只写低了版本号，已经完整落库的 v8 不必重建。
+        if (version === SPACE_SCHEMA_VERSION && hasSpaceSchema(instance)) continue
+        MIGRATIONS[version - 1](instance)
+      }
+      instance.pragma(`user_version = ${MIGRATIONS.length}`)
+    }).immediate()
+  } catch (error) {
+    instance.close()
+    throw error
+  }
 
   db = instance
   return db
