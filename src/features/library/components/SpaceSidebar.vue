@@ -54,7 +54,7 @@ h2 { font-size: .9rem; margin: 0; }
   display: grid; place-items: center;
   flex: none; width: 30px; height: 30px; padding: 0;
   border: 1px solid var(--toolbar-line); border-radius: 10px;
-  background: var(--toolbar-control); color: var(--text-muted);
+  background: var(--toolbar-control); color: var(--toolbar-secondary, var(--text-muted));
 }
 .collapse svg { width: 16px; height: 16px; }
 nav { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 2px; overflow: auto; }
@@ -71,13 +71,17 @@ nav button span:first-child {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.collapse:hover, nav button:hover, nav button[aria-current="true"] {
+.collapse:hover:not(:disabled), nav button:hover:not(:disabled) {
   background: var(--toolbar-tint);
   border-color: var(--toolbar-line);
   color: var(--toolbar-accent);
 }
-nav button[aria-current="true"] {
+nav button[aria-current="true"], nav button[aria-current="true"]:hover:not(:disabled) {
+  background: var(--toolbar-selected, var(--toolbar-tint));
+  border-color: var(--toolbar-selected-line, var(--toolbar-line));
+  color: var(--toolbar-accent);
   font-weight: 650;
 }
+.collapse:focus-visible, nav button:focus-visible { outline-color: var(--toolbar-accent); outline-offset: -2px; }
 .selected-mark { width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
 </style>

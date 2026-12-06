@@ -492,12 +492,28 @@ onUnmounted(() => {
   width: 20px; height: 20px; flex: none; color: var(--text-muted); transition: transform 220ms ease;
 }
 .space-trigger[aria-expanded='true'] svg { transform: rotate(180deg); }
+:global(:root[data-theme='dark'] .space-trigger) {
+  margin: -4px -8px;
+  padding: 4px 8px;
+  border-radius: 10px;
+}
+:global(:root[data-theme='dark'] .space-trigger svg) { color: var(--home-dark-secondary); }
+:global(:root[data-theme='dark'] .space-trigger:hover),
+:global(:root[data-theme='dark'] .space-trigger:focus-visible),
+:global(:root[data-theme='dark'] .space-trigger[aria-expanded='true']) {
+  color: var(--home-dark-accent);
+  background-color: var(--home-dark-hover);
+}
+:global(:root[data-theme='dark'] .space-trigger:hover svg),
+:global(:root[data-theme='dark'] .space-trigger:focus-visible svg),
+:global(:root[data-theme='dark'] .space-trigger[aria-expanded='true'] svg) { color: inherit; }
+:global(:root[data-theme='dark'] .space-trigger:focus-visible) { outline-color: var(--home-dark-accent); }
 .space-content-enter-active { transition: opacity 180ms ease; }
 .space-content-leave-active { transition: opacity 100ms ease; }
 .space-content-enter-from { opacity: 0; }
 .space-content-leave-to { opacity: 0; }
 @media (prefers-reduced-motion: reduce) {
-  .library-shell, .sidebar-slot, .space-trigger svg, .space-content-enter-active, .space-content-leave-active { transition: none; }
+  .library-shell, .sidebar-slot, .space-trigger, .space-trigger svg, .space-content-enter-active, .space-content-leave-active { transition: none; }
 }
 
 .home-head {
@@ -811,19 +827,26 @@ onUnmounted(() => {
     0 2px 6px rgba(59, 70, 126, 0.05);
 }
 
-:global(:root[data-theme='dark']) .home-glass {
-  --toolbar-accent: #b5aaff;
-  --toolbar-tint: rgba(177, 165, 255, 0.14);
-  --toolbar-line: rgba(190, 199, 245, 0.2);
-  --toolbar-control: rgba(40, 42, 62, 0.34);
-  border-color: rgba(215, 222, 255, 0.16);
-  background:
-    linear-gradient(115deg, rgba(92, 78, 160, 0.06), rgba(88, 156, 190, 0.04)),
-    rgba(24, 25, 37, 0.12);
+:global(:root[data-theme='dark'] .library-shell) {
+  --home-dark-accent: #d2c8ff;
+  --home-dark-secondary: #b8b7ca;
+  --home-dark-hover: #35314b;
+}
+
+:global(:root[data-theme='dark'] .home-glass) {
+  --toolbar-accent: var(--home-dark-accent);
+  --toolbar-tint: var(--home-dark-hover);
+  --toolbar-line: #535168;
+  --toolbar-control: #272634;
+  --toolbar-secondary: var(--home-dark-secondary);
+  --toolbar-selected: #42395e;
+  --toolbar-selected-line: #796ba4;
+  border-color: #494859;
+  background: linear-gradient(135deg, rgb(32 30 45 / 94%), rgb(25 26 36 / 94%));
+  backdrop-filter: blur(10px) saturate(115%);
   box-shadow:
-    inset 0 1px 0 rgba(241, 243, 255, 0.14),
-    inset 0 -1px 0 rgba(8, 9, 20, 0.25),
-    0 12px 30px rgba(0, 0, 0, 0.26);
+    inset 0 1px 0 rgb(241 243 255 / 8%),
+    0 10px 24px rgb(0 0 0 / 36%);
 }
 
 .home-toolbar {
@@ -843,7 +866,7 @@ onUnmounted(() => {
   align-items: center;
   gap: 9px;
   padding: 0 12px;
-  color: var(--text-muted);
+  color: var(--toolbar-secondary, var(--text-muted));
   background: var(--toolbar-control);
   border: 1px solid var(--toolbar-line);
   border-radius: 11px;
@@ -873,8 +896,10 @@ onUnmounted(() => {
 
 .home-search .search-input:hover,
 .home-search .search-input:focus { border: 0; box-shadow: none; }
+:global(:root[data-theme='dark'] .home-search .search-input::placeholder) { color: var(--toolbar-secondary); }
 
 .home-toolbar .result-count {
+  color: var(--toolbar-secondary, var(--text-muted));
   min-width: 0;
   max-width: 150px;
   overflow: hidden;
@@ -891,6 +916,7 @@ onUnmounted(() => {
   --select-hover-bg: var(--toolbar-tint);
   --select-open-bg: var(--toolbar-control);
   --select-border: var(--toolbar-line);
+  --select-chevron: var(--toolbar-secondary, var(--text-muted));
   --select-focus-border: var(--toolbar-accent);
   --select-focus-ring: var(--toolbar-tint);
 }
@@ -925,7 +951,7 @@ onUnmounted(() => {
   gap: 7px;
   padding: 0 10px;
   white-space: nowrap;
-  color: var(--text-secondary);
+  color: var(--toolbar-secondary, var(--text-secondary));
   font-size: 13.5px;
 }
 

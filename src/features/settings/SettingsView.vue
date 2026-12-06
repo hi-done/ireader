@@ -380,6 +380,11 @@ function retry() {
   margin: 0 0 8px;
 }
 
+:global(:root[data-theme='dark'] .settings-view .group-title) {
+  color: var(--text);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+}
+
 .group-card {
   background: var(--surface);
   border: 1px solid var(--border);
