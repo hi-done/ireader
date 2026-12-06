@@ -66,10 +66,8 @@
       </div>
     </header>
 
-    <Transition name="space-content" mode="out-in" @before-leave="disableLeavingContent">
-      <RecentReadingHero v-if="!activeCollection && !library.loading && recentBook"
-        :key="library.activeSpaceId ?? 'all'" :book="recentBook" @open="openBook" />
-    </Transition>
+    <RecentReadingHero v-if="!activeCollection && !library.loading && recentBook"
+      :key="library.activeSpaceId ?? 'all'" :book="recentBook" @open="openBook" />
 
     <!-- 工具行：搜索 / 排序 / 新建合集 -->
     <div v-if="!activeCollection" class="toolbar home-toolbar home-glass">
@@ -153,7 +151,7 @@
     </div>
 
     <template v-else>
-      <Transition name="space-content" mode="out-in" @before-leave="disableLeavingContent">
+      <div class="home-content">
         <!-- 主页：合集卡片始终排在图书卡片之前，两类各自走当前排序偏好 -->
         <section
           v-if="ungroupedBooks.length || library.sortedCollections.length"
@@ -185,7 +183,7 @@
             <button class="ghost" @click="onImportFolder">{{ t('library.importFolder') }}</button>
           </div>
         </section>
-      </Transition>
+      </div>
     </template>
 
     <footer v-if="coverQueueState.pending > 0" class="cover-progress">
@@ -299,6 +297,12 @@ import { compareTitles, findRecentBook } from './services/libraryList';
 const library = useLibraryStore()
 const recentBook = computed(() => findRecentBook(library.spaceLibrary.books))
 const route = useRoute()
+const routeCollection = route.query.collection
+const activeCollectionId = ref<number | null>(
+  typeof routeCollection === 'string' && routeCollection && Number.isFinite(Number(routeCollection))
+    ? Number(routeCollection)
+    : null
+)
 
 // 排序下拉选项：value 与 SortBy 对齐，SelectMenu 泛型据此推断
 const SORT_OPTIONS = computed<SelectOption<SortBy>[]>(() => [
@@ -325,11 +329,6 @@ async function refreshAndQueueCovers() {
 onMounted(() => {
   void refreshAndQueueCovers()
   library.subscribeChanges()
-  // 从 URL 恢复合集视图：阅读器返回时携带 ?collection=<id>（阅读器 goBack 写入）
-  const q = route.query.collection
-  if (typeof q === 'string' && q && Number.isFinite(Number(q))) {
-    activeCollectionId.value = Number(q)
-  }
 })
 
 onUnmounted(() => {
@@ -342,7 +341,6 @@ function toggleOrder() {
 }
 
 // —— 合集视图与主页派生数据 ——
-const activeCollectionId = ref<number | null>(null)
 const activeCollection = computed(
   () => library.collections.find((c) => c.id === activeCollectionId.value) ?? null
 )
@@ -355,10 +353,6 @@ const spaceTrigger = ref<HTMLButtonElement | null>(null)
 function closeSpaces() {
   spacesOpen.value = false
   spaceTrigger.value?.focus()
-}
-
-function disableLeavingContent(element: Element) {
-  if (element instanceof HTMLElement) element.inert = true
 }
 
 /** 主页网格中的书：仅未分组，走用户排序偏好（filteredBooks 已排序） */
@@ -462,6 +456,7 @@ onUnmounted(() => {
 .library-shell {
   display: grid;
   grid-template-columns: 0px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   height: 100vh;
   transition: grid-template-columns 220ms ease;
   --sidebar-width: min(220px, 30vw);
@@ -472,6 +467,8 @@ onUnmounted(() => {
 }
 
 .library-shell.spaces-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
+.library-shell:not(.spaces-open) { transition: none; }
+:global(.platform-mac .library-shell) { --library-top-inset: 36px; }
 .library-view {
   display: flex;
   flex-direction: column;
@@ -479,7 +476,14 @@ onUnmounted(() => {
   min-height: 0;
   container-type: inline-size;
 }
-.sidebar-slot { min-width: 0; overflow: hidden; opacity: 0; transition: opacity 220ms ease; }
+.sidebar-slot {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
 .sidebar-slot > * { width: calc(var(--sidebar-width) - 16px); }
 .spaces-open .sidebar-slot { opacity: 1; }
 .home-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
@@ -524,6 +528,14 @@ onUnmounted(() => {
   justify-content: space-between;
   gap: 12px 24px;
   padding: 22px 40px 16px;
+  padding-block-start: var(--library-top-inset, 22px);
+}
+
+.home-content {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
 }
 
 .home-head h1 {
@@ -594,12 +606,12 @@ onUnmounted(() => {
    否则网格的 flex:1 失去参照而坍缩，一本书都看不见 */
 .collection-body {
   display: flex;
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
 }
 
 .collection-main {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   min-height: 0;
   display: flex;
@@ -607,6 +619,7 @@ onUnmounted(() => {
 }
 
 .collection-side {
+  flex: 0 0 260px;
   width: 260px;
   flex-shrink: 0;
   padding: 20px 24px;
@@ -675,10 +688,12 @@ onUnmounted(() => {
 
 .collection-head {
   flex: none;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   position: relative;
   z-index: 10;
-  gap: 12px 20px;
+  gap: 12px;
+  min-height: 72px;
+  box-sizing: border-box;
 }
 
 .collection-head-info {
@@ -709,12 +724,21 @@ onUnmounted(() => {
 
 .collection-head-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 6px;
   margin-left: auto;
   max-width: 100%;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+@container (max-width: 760px) {
+  .collection-head { padding-inline: 20px; }
+  .collection-head-info { flex: 1 1 0; gap: 8px; }
+  .collection-head-actions { flex: 0 1 auto; gap: 4px; }
+  .collection-head-actions > button { padding-inline: 8px; }
 }
 
 .collection-actions {
@@ -1003,6 +1027,7 @@ onUnmounted(() => {
 
 .book-grid {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));

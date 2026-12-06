@@ -37,10 +37,19 @@ defineEmits<{ close: []; select: [id: number | null] }>()
 .space-sidebar {
   display: flex;
   flex-direction: column;
-  height: calc(100% - 40px);
+  flex: none;
+  min-height: 0;
+  box-sizing: border-box;
   margin: 20px 6px 20px 10px;
   padding: 12px 8px;
 }
+
+/* 与文库页头共用红绿灯避让距离。 */
+:global(.platform-mac .space-sidebar) {
+  margin-top: var(--library-top-inset);
+  margin-bottom: 10px;
+}
+
 header {
   display: flex;
   justify-content: space-between;

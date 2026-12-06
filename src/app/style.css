@@ -142,6 +142,7 @@ body {
 /* macOS 隐藏标题栏后红绿灯悬浮在内容左上（约 12-38px 高、80px 宽），
    顶部含左侧控件的视图行需为其留出空间 */
 .platform-mac .top-bar,
+.platform-mac .home-head,
 .platform-mac .collection-head,
 .platform-mac .page-head {
   padding-left: 84px;
