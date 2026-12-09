@@ -1,5 +1,5 @@
 <template>
-  <section class="recent-hero" :class="{ 'has-art': imageUrl }" aria-labelledby="recent-reading-label">
+  <section class="recent-hero" :class="{ 'has-art': imageUrl, 'is-loading-art': isLoadingArt }" aria-labelledby="recent-reading-label">
     <div v-if="imageUrl" :key="imageUrl" class="hero-art" aria-hidden="true">
       <img :src="imageUrl" alt="" class="hero-blur" />
       <img :src="imageUrl" alt="" class="hero-sharp" @error="onImageError" />
@@ -40,24 +40,29 @@ const percent = computed(() => {
 })
 const currentThumb = computed(() => resolveCurrentPageThumb(props.book))
 const imageUrl = ref<string | null>(null)
+const isLoadingArt = ref(false)
 
 watch(
   [() => props.book.id, () => props.book.format, page, () => props.book.coverUrl],
   async (_, __, onCleanup) => {
     const thumb = currentThumb.value
     if (thumb.kind !== 'pdf') {
+      isLoadingArt.value = false
       imageUrl.value = thumb.url
       return
     }
 
     let active = true
     onCleanup(() => { active = false })
+    isLoadingArt.value = true
     imageUrl.value = null
     try {
       const url = await getPdfPageThumb(thumb.bookId, thumb.page, 800)
       if (active) imageUrl.value = url
     } catch {
       if (active) imageUrl.value = props.book.coverUrl
+    } finally {
+      if (active) isLoadingArt.value = false
     }
   },
   { immediate: true }
@@ -87,7 +92,8 @@ function onImageError(event: Event) {
   background: var(--hero-surface);
 }
 
-.recent-hero.has-art { background: transparent; }
+.recent-hero.has-art,
+.recent-hero.is-loading-art { background: transparent; }
 
 .hero-art {
   position: absolute;
