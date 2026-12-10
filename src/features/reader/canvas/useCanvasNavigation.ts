@@ -4,6 +4,7 @@ import { useReaderStore } from '../stores/reader'
 
 import { getFromCache } from './pageCache'
 
+import { SINGLE_TURN_DURATION_MS } from '../animation/pageCurl'
 import { BURST_SETTLE_MS, canReplayBurst, PDF_ANIM_BUDGET_MS, TurnPolicy } from '../animation/turnPolicy'
 
 import { cancelTurnCurl, isTurnCurlActive, playTurnCurl } from '../animation/turnAnimator'
@@ -171,6 +172,7 @@ export function useCanvasNavigation(options: {
       from: fromSnap,
       to: toSnap,
       fromRight: (indexDelta > 0) === (reader.direction === 'ltr'),
+      duration: SINGLE_TURN_DURATION_MS,
       zIndex: 1, // 低于控制栏（z3）：翻页动画不遮挡顶部/底部工具栏
     })
   }
