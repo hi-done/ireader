@@ -6,6 +6,7 @@ import { ipc } from '../../../shared/ipc/ipc';
 import { filterCollectionsByKeyword,filterLibraryBySpace,sortBooks,sortCollections } from '../services/libraryList';
 
 const SORT_PREF_KEY = 'ireader.sort'
+const ACTIVE_SPACE_KEY = 'ireader.activeSpaceId'
 const SORT_BY_VALUES: SortBy[] = ['lastOpenedAt', 'addedAt', 'title']
 
 /** 从 localStorage 恢复上次排序设置（损坏/缺失时回退默认） */
@@ -27,11 +28,21 @@ function loadSortPref(): { sortBy: SortBy; sortOrder: SortOrder } {
   return { sortBy: 'lastOpenedAt', sortOrder: 'desc' }
 }
 
+/** 恢复上次使用的空间，实际是否存在由首次文库刷新校验。 */
+function loadActiveSpaceId(): number | null {
+  try {
+    const id = Number(localStorage.getItem(ACTIVE_SPACE_KEY))
+    return Number.isSafeInteger(id) && id > 0 ? id : null
+  } catch {
+    return null
+  }
+}
+
 export const useLibraryStore = defineStore('library', () => {
   const books = ref<Book[]>([])
   const collections = ref<Collection[]>([])
   const spaces = ref<Space[]>([])
-  const activeSpaceId = ref<number | null>(null)
+  const activeSpaceId = ref<number | null>(loadActiveSpaceId())
   const keyword = ref('')
   let refreshSequence = 0
   let pendingForeground = 0
@@ -40,6 +51,16 @@ export const useLibraryStore = defineStore('library', () => {
   const sortOrder = ref<SortOrder>(sortPref.sortOrder)
   const loading = ref(false)
   let unsubscribe: (() => void) | null = null
+
+  // 切换后立即保存，避免选中空间后马上关闭窗口时丢失偏好。
+  watch(activeSpaceId, (id) => {
+    try {
+      if (id === null) localStorage.removeItem(ACTIVE_SPACE_KEY)
+      else localStorage.setItem(ACTIVE_SPACE_KEY, String(id))
+    } catch {
+      // 保存失败时，本次会话仍可切换空间。
+    }
+  }, { flush: 'sync' })
 
   // 排序设置变化时持久化，下次启动恢复（v-model 直改 store ref 也走这里）
   watch([sortBy, sortOrder], () => {

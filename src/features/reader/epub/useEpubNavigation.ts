@@ -6,6 +6,7 @@ import { useEpubReaderStore } from '../stores/epubReader'
 import { captureRegionToCanvas } from '../../../shared/platform/capture'
 import { pushNavDiag, waitViewsSettled } from './epub'
 
+import { SINGLE_TURN_DURATION_MS } from '../animation/pageCurl'
 import { cancelTurnCurl, isTurnCurlActive, playTurnCurl } from '../animation/turnAnimator'
 import { attachTurnCover, doubleRaf, removeTurnCover } from '../animation/turnCover'
 import { BURST_COVER_TIMEOUT_MS, BURST_SETTLE_MS, canReplayBurst, pickEpubAnimBudget, TurnPolicy } from '../animation/turnPolicy'
@@ -511,6 +512,7 @@ export function useEpubNavigation(options: {
         target: area,
         from,
         fromRight,
+        duration: SINGLE_TURN_DURATION_MS,
         zIndex: 1, // 低于控制栏 z2：卷曲期间工具栏保持叠在动画之上，不再遮挡
         onDone: () => removeTurnCover('turn', from ?? undefined),
       })
