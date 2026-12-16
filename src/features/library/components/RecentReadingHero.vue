@@ -1,5 +1,9 @@
 <template>
-  <section class="recent-hero" :class="{ 'has-art': imageUrl, 'is-loading-art': isLoadingArt }" aria-labelledby="recent-reading-label">
+  <section
+    class="recent-hero" :class="{ 'has-art': imageUrl, 'is-loading-art': isLoadingArt }"
+    aria-labelledby="recent-reading-label"
+    @pointermove="cat?.lookAt($event)" @pointerleave="cat?.lookAhead()" @pointercancel="cat?.lookAhead()"
+  >
     <div v-if="imageUrl" :key="imageUrl" class="hero-art" aria-hidden="true">
       <img :src="imageUrl" alt="" class="hero-blur" />
       <img :src="imageUrl" alt="" class="hero-sharp" @error="onImageError" />
@@ -18,6 +22,7 @@
         {{ t(book.progress && !finished ? 'library.hero.resume' : 'library.hero.open') }}
       </button>
     </div>
+    <HeroCat ref="cat" class="hero-cat" />
   </section>
 </template>
 
@@ -27,9 +32,11 @@ import type { Book } from '../../../../shared/types'
 import { t } from '../../../shared/i18n/index'
 import { isReadingComplete, progressPercentOf, thumbPageOf } from '../../reader/model/bookProgress'
 import { getPdfPageThumb, resolveCurrentPageThumb } from '../services/pageThumbnail'
+import HeroCat from './HeroCat.vue'
 
 const props = defineProps<{ book: Book }>()
 const emit = defineEmits<{ open: [bookId: number] }>()
+const cat = ref<InstanceType<typeof HeroCat> | null>(null)
 
 const page = computed(() => thumbPageOf(props.book))
 const finished = computed(() => isReadingComplete(props.book))
@@ -79,6 +86,7 @@ function onImageError(event: Event) {
 <style scoped>
 .recent-hero {
   --hero-surface: color-mix(in srgb, var(--surface) 91%, var(--brand));
+  container-type: inline-size;
   position: relative;
   isolation: isolate;
   display: flex;
@@ -124,6 +132,7 @@ function onImageError(event: Event) {
 
 .hero-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: 8px;
   min-width: 0;
@@ -180,6 +189,16 @@ function onImageError(event: Event) {
 }
 
 .hero-content button { margin-top: 4px; }
+
+.hero-cat {
+  /* 剩余宽度作为散步范围，右侧给动作按钮留出空间。 */
+  flex: 1 0 min(35%, 274px);
+  margin-inline: 6px clamp(44px, 20% - 110px, 14%);
+}
+
+@container (max-width: 520px) {
+  .hero-cat { margin-right: 8px; }
+}
 
 @media (max-width: 600px) {
   .recent-hero { margin-inline: 20px; }
