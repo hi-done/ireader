@@ -15,9 +15,10 @@
       </svg>
       <button ref="cat" type="button" class="cat" :class="pose" :aria-label="hint"
         :style="{ translate: walk ? `${-100 * walk.travel}%` : undefined }"
-        @pointerenter="wake" @focus="wake" @click="play">
+        @pointerenter="scheduleWake" @pointerleave="cancelWake" @pointercancel="cancelWake"
+        @focus="onFocus" @click="play">
         <span v-if="pose === 'idle'" class="hint" aria-hidden="true">{{ hint }}</span>
-        <HeroCatBody :pose="pose" :walk="walk" :elapsed="elapsed" />
+        <HeroCatBody :pose="pose" :walk="walk" :elapsed="elapsed" :sleep-progress="sleepProgress" />
       </button>
       <!-- 翻起的纸角从爪子前面划过，不遮挡小猫的点击区域。 -->
       <svg v-if="pose === 'read'" class="page" viewBox="0 0 500 430" aria-hidden="true">
@@ -68,11 +69,45 @@ const walk = computed(() => pose.value === 'walk' ? catWalkFrame(elapsed.value, 
 const nextTrick = ref<'pet' | 'high-five'>('pet')
 const hint = computed(() => t(nextTrick.value === 'pet' ? 'library.hero.cat.pet' : 'library.hero.cat.highFive'))
 
-// 所有动作共用一个计时器，手动操作会撤销之前排好的动作。
+const sleepProgress = ref(0)
+let wakeTimer: number
+let afterWake: CatPose | null = null
+
+// 入睡和唤醒沿同一组画稿往返。中途唤醒从当前帧继续，避免突然睁眼。
+function animateSleep(waking: boolean) {
+  cancelAnimationFrame(frame)
+  const start = performance.now()
+  const from = sleepProgress.value
+  function advance(now: number) {
+    const elapsed = Math.max(0, now - start)
+    const progress = waking ? from - elapsed / 390 : from + elapsed / 600
+    sleepProgress.value = Math.min(1, Math.max(0, progress))
+    if (waking ? progress > 0 : progress < 1) {
+      frame = requestAnimationFrame(advance)
+    } else if (afterWake !== null) {
+      const next = afterWake
+      afterWake = null
+      startPose(next)
+    }
+  }
+  frame = requestAnimationFrame(advance)
+}
+
 let timer: number
 let frame: number
 let returnHop: Animation | undefined
 function changePose(next: CatPose) {
+  cancelWake()
+  if (pose.value === 'sleep' && next !== 'sleep' && !reducedMotion.matches) {
+    const waking = afterWake !== null
+    afterWake = next
+    if (!waking) animateSleep(true)
+    return
+  }
+  startPose(next)
+}
+
+function startPose(next: CatPose) {
   window.clearTimeout(timer)
   cancelAnimationFrame(frame)
   // 散步途中触发互动时，从当前位置轻跳回书前，保留点击的即时反馈。
@@ -86,6 +121,11 @@ function changePose(next: CatPose) {
   }
   if (next === 'walk' || reducedMotion.matches) returnHop?.cancel()
   pose.value = next
+  if (next === 'sleep') {
+    sleepProgress.value = reducedMotion.matches ? 1 : 0
+    if (!reducedMotion.matches) animateSleep(false)
+    return
+  }
   if (next === 'walk' || next === 'high-five') {
     // 脚步和击掌都按实际经过的时间绘制，减少动态效果时停在代表帧。
     elapsed.value = reducedMotion.matches ? (next === 'walk' ? 1200 : 650) : 0
@@ -102,8 +142,22 @@ function changePose(next: CatPose) {
   if (following) timer = window.setTimeout(() => changePose(following.pose), following.after)
 }
 
-function wake() {
-  if (pose.value === 'sleep' || pose.value === 'idle') changePose('idle')
+function cancelWake() {
+  window.clearTimeout(wakeTimer)
+}
+
+function scheduleWake(event: PointerEvent) {
+  if (event.pointerType === 'touch') return
+  if (pose.value === 'idle') changePose('idle')
+  if (pose.value === 'sleep' && afterWake === null) {
+    cancelWake()
+    wakeTimer = window.setTimeout(() => changePose('idle'), 400)
+  }
+}
+
+function onFocus() {
+  if (cat.value?.matches(':focus-visible') && afterWake === null &&
+      (pose.value === 'sleep' || pose.value === 'idle')) changePose('idle')
 }
 
 function play() {
@@ -135,7 +189,11 @@ const observer = new ResizeObserver(() => {
   distance.value = catWalkDistance(stage.value.clientWidth, width) / width
 })
 
-function reset() { changePose('idle') }
+function reset() {
+  cancelWake()
+  afterWake = null
+  startPose('idle')
+}
 onMounted(() => {
   if (stage.value) observer.observe(stage.value)
   if (home.value) observer.observe(home.value)
@@ -143,6 +201,7 @@ onMounted(() => {
   reset()
 })
 onUnmounted(() => {
+  cancelWake()
   returnHop?.cancel()
   observer.disconnect()
   reducedMotion.removeEventListener('change', reset)
@@ -174,19 +233,30 @@ onUnmounted(() => {
 
 .hint {
   position: absolute;
-  top: 0;
-  right: 88%;
+  /* 趴姿耳尖在画布顶部约 20% 处，提示始终对准两耳中间。 */
+  bottom: calc(80% + 7px);
+  left: 50%;
+  translate: -50% 0;
   z-index: 1;
   width: max-content;
-  padding: 5px 12px;
+  padding: 3px 11px;
   background: var(--tip-bg);
   color: var(--tip-text);
   box-shadow: var(--tip-shadow);
-  border-radius: 16px 16px 3px 16px;
+  border-radius: 14px;
   font-size: 13px;
   line-height: 18px;
   pointer-events: none;
   visibility: hidden;
+}
+.hint::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  border: 4px solid transparent;
+  border-top-color: var(--tip-bg);
 }
 .cat:is(:hover, :focus-visible) .hint { visibility: visible; }
 
@@ -226,9 +296,6 @@ onUnmounted(() => {
 @container (max-width: 660px) {
   .home { max-width: 170px; }
   .hint {
-    top: auto;
-    bottom: 94%;
-    right: 10%;
     box-sizing: border-box;
     max-width: 100%;
     padding-inline: 6px;

@@ -5,6 +5,8 @@
       <image id="kitten-tap" :href="tapArt" width="1254" height="1254" />
       <image id="kitten-lift" :href="liftArt" width="1254" height="1254" />
       <image id="kitten-read" :href="readArt" width="1254" height="1254" />
+      <image id="kitten-drowsy" :href="drowsyArt" width="1254" height="1254" />
+      <image id="kitten-sleep" :href="sleepArt" width="1254" height="1254" />
       <image id="kitten-step" :href="stepArt" width="1254" height="1254" />
       <image id="kitten-turn" :href="turnArt" width="1254" height="1254" />
       <image id="kitten-walk" :href="walkArt" width="1254" height="1254" />
@@ -35,7 +37,11 @@
             <use class="scan" href="#kitten-read" x="-627" />
             <use class="page-paw" href="#kitten-read" y="-627" />
           </g>
-          <use v-else-if="pose === 'sleep'" key="sleep" href="#kitten-read" x="-627" y="-620" />
+          <g v-else-if="pose === 'sleep'" key="sleep" class="nap">
+            <g v-for="layer in sleepLayers" :key="layer.index" :opacity="layer.weight">
+              <use :href="layer.art" :x="layer.x" :y="layer.y" />
+            </g>
+          </g>
           <use v-else-if="pose === 'high-five'" key="tap" :href="tap.art"
             :x="tap.cell % 2 ? -627 : 0" :y="tap.cell >= 2 ? -627 : 0" />
           <g v-else key="rest">
@@ -64,8 +70,10 @@
         <path d="M232 58C178 33 219 2 232 24c15-22 52 7 0 34Z" />
         <path d="M419 127c-44-16-16-44-4-26 8-20 40-4 4 26Z" />
       </g>
-      <path v-if="pose === 'sleep'" class="zzz" d="M227 89h17l-17 20h18m12-48h24l-24 26h26m12-65h30l-30 35h31"
-        fill="none" stroke="var(--text)" stroke-width="7" stroke-linejoin="round" />
+      <g v-if="pose === 'sleep'" class="sleep-sign" :class="{ asleep: sleepProgress === 1 }">
+        <path class="zzz" d="M227 89h17l-17 20h18m12-48h24l-24 26h26m12-65h30l-30 35h31"
+          fill="none" stroke="var(--text)" stroke-width="7" stroke-linejoin="round" />
+      </g>
     </g>
   </svg>
 </template>
@@ -76,11 +84,42 @@ import type { CatPose, CatWalkFrame } from '../services/heroCat'
 import liftArt from '../assets/kitten-lift.png'
 import tapArt from '../assets/kitten-tap.png'
 import readArt from '../assets/kitten-read.png'
+import drowsyArt from '../assets/kitten-drowsy.png'
+import sleepArt from '../assets/kitten-sleep.png'
 import stepArt from '../assets/kitten-step.png'
 import turnArt from '../assets/kitten-turn.png'
 import walkArt from '../assets/kitten-walk.png'
 
-const props = defineProps<{ pose: CatPose; walk: CatWalkFrame | null; elapsed: number }>()
+const props = defineProps<{ pose: CatPose; walk: CatWalkFrame | null; elapsed: number; sleepProgress: number }>()
+
+// 两套原画按眼皮开合程度交错排列，闭眼后再枕上前爪。
+const sleepFrames = [
+  { art: '#kitten-drowsy', x: 0, y: 0 },
+  { art: '#kitten-sleep', x: 0, y: 0 },
+  { art: '#kitten-sleep', x: -627, y: 0 },
+  { art: '#kitten-drowsy', x: -627, y: 0 },
+  { art: '#kitten-drowsy', x: 0, y: -627 },
+  { art: '#kitten-sleep', x: 0, y: -627 },
+  { art: '#kitten-read', x: -627, y: -624 },
+  { art: '#kitten-drowsy', x: -627, y: -624 },
+  { art: '#kitten-sleep', x: -627, y: -624 },
+]
+
+// 前爪保持在书沿。低头时镜片位置变化最大，缩短两幅画的重叠时间。
+const sleepLayers = computed(() => {
+  const position = props.sleepProgress * (sleepFrames.length - 1)
+  const index = Math.floor(position)
+  const current = sleepFrames[index]
+  const next = sleepFrames[index + 1]
+  if (!next) return [{ ...current, index, weight: 1 }]
+  const fraction = position - index
+  const phase = index === 5 ? Math.min(1, Math.max(0, (fraction - .36) / .28)) : fraction
+  const weight = phase ** 2 * (3 - 2 * phase)
+  return [
+    { ...current, index, weight: 1 - weight },
+    { ...next, index: index + 1, weight },
+  ]
+})
 
 // 抬爪先慢后快，触掌时停留，再用相反顺序放回书上。
 const tapFrames = [
@@ -102,6 +141,9 @@ const tap = computed(() => {
 .kitten { transform-origin: 301px 541px; }
 .idle .blink, .scan, .page-paw { opacity: 0; }
 .spark { transform-origin: 366px 212px; }
+.sleep-sign { opacity: 0; }
+.sleep-sign.asleep { opacity: 1; }
+.zzz { transform: translate(144px, 46px) scale(.75); transform-origin: 280px 60px; }
 @media (prefers-reduced-motion: no-preference) {
   .settle-enter-active, .settle-leave-active { transition: opacity 100ms ease-in-out; }
   .settle-enter-from, .settle-leave-to { opacity: 0; }
@@ -118,8 +160,11 @@ const tap = computed(() => {
   .pet .blink { animation: squint 1.5s ease-in-out both; }
   .pet .kitten { animation: nuzzle 1.5s ease-in-out; }
   .hearts { animation: rise 1.5s ease-out; }
-  .sleep .kitten { animation: settle 460ms ease-out, breathe 3.8s 460ms ease-in-out infinite; }
-  .sleep .zzz { animation: doze 3.8s ease-in-out infinite; transform-origin: 280px 60px; }
+  .sleep .kitten { animation: breathe 3.8s ease-in-out infinite; }
+  .nap { isolation: isolate; }
+  .nap > g { mix-blend-mode: plus-lighter; }
+  .sleep-sign { transition: opacity 200ms ease; }
+  .sleep .zzz { animation: doze 3.8s ease-in-out infinite; }
   .high-five .kitten { animation: lean 1.5s ease-in-out; }
   .spark { animation: sparkle 1.5s ease-out both; }
   .read .kitten { animation: follow var(--reading-cycle) ease-in-out infinite; }
@@ -150,10 +195,6 @@ const tap = computed(() => {
 }
 @keyframes rest {
   50% { transform: translateY(-2px) scaleY(1.006); }
-}
-@keyframes settle {
-  from { transform: translateY(-9px); }
-  72% { transform: translateY(2px); }
 }
 @keyframes breathe {
   45% { transform: scaleY(1.019); }
