@@ -91,17 +91,23 @@ jobs:
       # 不再由两个平台各自执行 action-gh-release：矩阵任务各自发布时，先完成的平台
       # 会立刻把 Release 建出来（v1.3.0 实测 Windows 15:36 就 published，此时 macOS
       # 还在排队），Release 呈「只有 exe、没有 dmg」的半成品状态
+      - name: 签署 Mac 更新清单
+        if: runner.os == 'macOS'
+        env:
+          MAC_UPDATE_PRIVATE_KEY: ${{ secrets.MAC_UPDATE_PRIVATE_KEY }}
+        run: node scripts/sign-mac-update.mjs
+
       - name: 上传 macOS 产物
         if: runner.os == 'macOS'
         uses: actions/upload-artifact@v7
         with:
           name: release-mac
-          # latest-mac.yml：mac 检查更新时 electron-updater 必读的平台 channel 文件
-          # （404 即报检查失败）；它由 zip target 产出，但 zip 本体与 mac blockmap 暂不
-          # 上传（mac 无证书签名走不了 Squirrel.Mac 自动更新，检查到新版本只会跳浏览器
-          # 下载，zip 无消费方）。将来加证书启用应用内更新时，再把两者补进清单
+          # ZIP 用于生成版本索引，实际更新复用 DMG。
           path: |
             release/*/*.dmg
+            release/*/*.dmg.blockmap
+            release/*/mac-update.json
+            release/*/mac-update.sig
             release/*/latest-mac.yml
           if-no-files-found: error
           # dmg 已压缩，artifact 再压一遍纯耗 CPU（官方建议大文件用 0）
@@ -147,6 +153,9 @@ jobs:
           # Release 照常 created + published，却只挂着 GitHub 自动生成的源码包
           files: |
             artifacts/**/*.dmg
+            artifacts/**/*.dmg.blockmap
+            artifacts/**/mac-update.json
+            artifacts/**/mac-update.sig
             artifacts/**/IReader-*-win.exe
             artifacts/**/IReader-*-win.exe.blockmap
             artifacts/**/latest.yml

@@ -75,7 +75,9 @@
 >
 > **Windows 未签名说明**：安装包未签名，首次运行若被 SmartScreen 拦截，点击「更多信息」→「仍要运行」即可放行。
 
-**应用内检查更新**：已安装的用户可在 设置 → 关于 点击「检查更新」。Windows 支持增量更新（只下载变化部分，完成后一键重启静默安装）；macOS 因无开发者证书签名不支持应用内安装，检查到新版本后会跳转浏览器前往 Release 页下载。
+**应用内检查更新**：已安装的用户可在 设置 → 关于 点击「检查更新」。Windows 与 macOS 都支持应用内下载更新和重启安装。旧版 Mac 用户需手动安装一次带新更新器的版本。首次应用内更新通常下载完整 DMG，此后保留上一版安装包作为差量基包。清理缓存、差异过多或服务器不支持分段下载时会重新下载完整包。
+
+Mac 请将 IReader.app 放在「应用程序」或个人目录的「应用程序」下。更新前会验证项目签名和安装包摘要。目录不可写、数据库初始化代码变化或系统阻止替换时，请使用已下载的 DMG 手动安装。项目签名不等同于 Apple 公证，系统仍可能要求确认。
 
 ## ⌨️ 快捷键
 
@@ -174,7 +176,7 @@
 
 单本书的进度记录优先于全局默认（漫画阅读器与图片型 EPUB 阅读页顶栏的「封面单页 / 封面并排」按钮可为单本书覆盖该值）。
 
-设置页「数据」分组提供阅读时间统计、漫画批量管理（空间管理 / 漫画删除）与 AI 配置（AI 功能扩展）入口；「关于」分组还提供当前版本查看与检查更新（Windows 增量更新，macOS 跳转浏览器下载）。
+设置页「数据」分组提供阅读时间统计、漫画批量管理（空间管理 / 漫画删除）与 AI 配置（AI 功能扩展）入口；「关于」分组还提供当前版本查看与检查更新（Windows 和 macOS 均支持增量更新）。
 
 </details>
 
@@ -277,6 +279,12 @@ npm run build      # 类型检查 → vite 构建 → electron-builder
 
 安装包不进 git 仓库（`.gitignore` 已忽略 `release/`），由 **GitHub Actions 自动构建并发布**：推送 `v*` 格式的版本 tag 即触发——先跑类型检查与测试，再在 macOS / Windows 双平台构建，产物自动挂到 Release 并生成更新说明。
 
+**Mac 更新签名**
+
+GitHub Actions 在 Mac 构建完成后运行 `scripts/sign-mac-update.mjs`，使用仓库 Secret `MAC_UPDATE_PRIVATE_KEY` 中的 Ed25519 PKCS#8 PEM 私钥。对应公钥固定在 `electron/services/macUpdate/publicKey.json`。私钥缺失或不匹配会终止发版。私钥需在仓库外安全备份，切勿提交或打印。限制发布标签的推送权限，避免非受信代码取得发布密钥。更换密钥需先发布同时信任新旧公钥的过渡版本。
+
+发布资产须同时包含 DMG、对应的 `.dmg.blockmap`、`latest-mac.yml`、`mac-update.json` 和 `mac-update.sig`。Mac 客户端只复用与当前版本及架构一致的基包，失败后保留旧应用。
+
 **标准发版流程**（要求 git 工作区干净）：
 
 ```bash
@@ -305,8 +313,7 @@ git tag -f vx.y.z                   # 本地把 tag 重打到修复后的最新 
 git push origin vx.y.z              # 单独推 tag，重新触发构建
 ```
 
-本地手动构建（备选）：`npm run build` 后执行
-`gh release create v<版本号> "release/<版本号>/IReader-<版本号>-mac.dmg" --title "v<版本号>" --notes "更新说明"`。
+本地构建测试可用 `npm run build -- --publish never`。正式发布使用上述工作流，以免遗漏签名或更新文件。
 
 ## 📄 许可证
 

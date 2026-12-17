@@ -360,6 +360,8 @@ export const ja = {
   'error.INVALID_PARAMS': 'パラメータが無効です',
   'error.DB_ERROR': 'データベース操作に失敗しました',
   'error.UPDATER_UNAVAILABLE': 'この環境では更新を確認できません',
+  'settings.update.installing': 'インストールを準備中…',
+  'error.UPDATER_INVALID': '更新ファイルを検証できないか、互換性がないため、インストールを中止しました',
   'error.UPDATER_FAILED': '更新の確認に失敗しました。ネットワークを確認して再試行してください',
   'error.AI_NOT_CONFIGURED': 'AI 翻訳が未設定です',
   'error.AI_AUTH_FAILED': 'AI サービスの認証に失敗しました。API キーを確認してください',

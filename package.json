@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "vite",
+    "prebuild": "node scripts/build-mac-helper.mjs",
     "build": "vue-tsc && vite build && electron-builder",
     "preview": "vite preview",
     "typecheck": "vue-tsc --noEmit",
@@ -70,6 +71,7 @@
       ],
       "category": "public.app-category.books",
       "identity": "-",
+      "extraResources": [{ "from": "build/generated/ireader-update", "to": "ireader-update" }],
       "hardenedRuntime": false,
       "artifactName": "IReader-${version}-mac.${ext}"
     },

@@ -360,6 +360,8 @@ export const en = {
   'error.INVALID_PARAMS': 'Invalid parameters',
   'error.DB_ERROR': 'Database operation failed',
   'error.UPDATER_UNAVAILABLE': 'Updates are not available in this environment',
+  'settings.update.installing': 'Preparing to install…',
+  'error.UPDATER_INVALID': 'Update verification failed or the package is incompatible. Installation stopped.',
   'error.UPDATER_FAILED': 'Failed to check for updates. Check your network and try again',
   'error.AI_NOT_CONFIGURED': 'AI translation is not configured',
   'error.AI_AUTH_FAILED': 'AI service authentication failed. Check your API key',

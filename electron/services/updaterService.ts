@@ -7,6 +7,9 @@ import { createRequire } from 'node:module'
 import fs from 'node:fs'
 import path from 'node:path'
 import type { AppUpdater } from 'electron-updater'
+import { downloadMac, type Candidate } from './macUpdate/download'
+import { cacheRoot, installMac } from './macUpdate/install'
+import { IntegrityError } from './macUpdate/plan'
 import * as logger from './logger'
 import type { UpdateCheckResult, UpdateProgress, UpdateStatus } from '../../shared/types'
 
@@ -18,9 +21,11 @@ const { autoUpdater } = nodeRequire('electron-updater') as { autoUpdater: AppUpd
 
 const RELEASES_BASE = 'https://github.com/hi-done/ireader/releases'
 
-// 当前平台是否支持「下载并自动安装」：
-// macOS 构建未签名，Squirrel.Mac 自动更新通道强制要求代码签名，只能检查后跳转浏览器手动下载
-const autoUpdateSupported = process.platform === 'win32'
+// Mac 只借用版本发现，下载及安装独立于 Squirrel.Mac。
+const mac = process.platform === 'darwin' && app.isPackaged
+const autoUpdateSupported = process.platform === 'win32' || mac
+let candidate: Candidate | undefined
+let installing = false
 
 type UpdaterState = UpdateStatus['state']
 
@@ -104,7 +109,7 @@ export async function checkForUpdates(): Promise<UpdateCheckResult> {
   if (!app.isPackaged && !devConfigAvailable) {
     throw { code: 'UPDATER_UNAVAILABLE', message: '开发模式不支持检查更新' }
   }
-  if (state === 'checking' || state === 'downloading') {
+  if (installing || state === 'checking' || state === 'downloading') {
     throw {
       code: 'INVALID_PARAMS',
       message: state === 'checking' ? '正在检查更新，请稍候' : '正在下载更新，请稍候',
@@ -160,21 +165,46 @@ export async function downloadUpdate(): Promise<void> {
   state = 'downloading'
   lastProgress = null
   try {
-    await autoUpdater.downloadUpdate()
+    if (mac && newVersion) {
+      candidate = await downloadMac(cacheRoot(), app.getVersion(), newVersion, progress => {
+        lastProgress = progress
+        const win = getWin()
+        if (win && !win.isDestroyed()) win.webContents.send('updater:progress', progress)
+      })
+    } else {
+      await autoUpdater.downloadUpdate()
+    }
     state = 'ready'
   } catch (e) {
-    // 失败回 available：保留「下载更新」按钮供重试（差量失败回退全量由 electron-updater 内置处理）
+    // 失败回 available：保留「下载更新」按钮供重试（各平台下载器内部先尝试全量回退）
     state = 'available'
     logger.error(`[updater] download failed: ${e instanceof Error ? e.message : String(e)}`)
+    if (e instanceof IntegrityError) throw { code: 'UPDATER_INVALID', message: e.message }
     throw { code: 'UPDATER_FAILED', message: '下载更新失败，请检查网络后重试' }
   }
 }
 
-export function quitAndInstall(): void {
-  if (state !== 'ready') {
+export async function quitAndInstall(): Promise<void> {
+  if (installing || state !== 'ready') {
     throw { code: 'INVALID_PARAMS', message: '更新尚未下载完成' }
   }
   logger.info(`[updater] quit and install v${newVersion ?? ''}`)
+  if (mac) {
+    if (!candidate || candidate.manifest.version !== newVersion) {
+      throw { code: 'UPDATER_UNAVAILABLE', message: '请重新检查更新' }
+    }
+    installing = true
+    try {
+      await installMac(candidate)
+    } catch (error) {
+      logger.error(`[更新] 安装失败：${String(error)}`)
+      state = 'available'
+      throw { code: 'UPDATER_INVALID', message: '安装包不可用，请重新下载' }
+    } finally {
+      installing = false
+    }
+    return
+  }
   // 静默安装到原目录并自动重启；如需展示 NSIS 安装向导改为无参调用（设计文档 §13）
   autoUpdater.quitAndInstall(true, true)
 }

@@ -6,6 +6,7 @@ import { initCoverService } from './services/coverService'
 import { registerProtocolHandler, registerProtocolScheme } from './services/protocol'
 import { registerIpcHandlers } from './ipc/handlers'
 import { initLogger, attachProcessErrorHandlers, info, error } from './services/logger'
+import { confirmMacStart } from './services/macUpdate/install'
 import { initUpdaterService } from './services/updaterService'
 import type { WindowFullscreenState } from '../shared/types'
 
@@ -85,6 +86,9 @@ function createWindow() {
   if (VITE_DEV_SERVER_URL) {
     win.loadURL(VITE_DEV_SERVER_URL)
   } else {
+    win.webContents.once('did-finish-load', () => {
+      void confirmMacStart().catch(reason => error(`更新确认失败：${String(reason)}`))
+    })
     win.loadFile(path.join(RENDERER_DIST, 'index.html'))
   }
 }

@@ -41,3 +41,5 @@ specs/drafts
 
 # 设计稿
 design/
+# 本机构建的 Mac 更新助手
+/build/generated/

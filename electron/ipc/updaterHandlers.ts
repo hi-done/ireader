@@ -11,5 +11,5 @@ export function registerUpdaterHandlers(): void {
 
   handle('updater:download', wrapAsync(() => updaterService.downloadUpdate()))
 
-  handle('updater:install', wrap(() => updaterService.quitAndInstall()))
+  handle('updater:install', wrapAsync(() => updaterService.quitAndInstall()))
 }

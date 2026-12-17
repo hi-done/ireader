@@ -155,6 +155,7 @@ export type ErrorCode =
   | 'DB_ERROR'
   | 'UPDATER_UNAVAILABLE'
   | 'UPDATER_FAILED'
+  | 'UPDATER_INVALID'
   | 'AI_NOT_CONFIGURED'
   | 'AI_AUTH_FAILED'
   | 'AI_REQUEST_FAILED'
@@ -319,7 +320,7 @@ export interface UpdateCheckResult {
   releaseNotes: string | null
   /** 新版本 Release 页地址（macOS 跳转下载 / 手动查看用；无更新时为 latest 页） */
   releaseUrl: string | null
-  /** 当前平台是否支持自动下载安装（Windows=true，macOS 未签名=false） */
+  /** 当前平台是否支持自动下载安装（Windows 与打包后的 macOS 支持） */
   autoUpdateSupported: boolean
 }
 
