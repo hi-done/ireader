@@ -1,7 +1,7 @@
 {
   "name": "ireader",
   "private": true,
-  "version": "2.1.2",
+  "version": "2.1.3",
   "description": "IReader - 离线本地漫画 PDF 阅读器",
   "author": "IReader",
   "type": "module",
@@ -71,7 +71,12 @@
       ],
       "category": "public.app-category.books",
       "identity": "-",
-      "extraResources": [{ "from": "build/generated/ireader-update", "to": "ireader-update" }],
+      "extraResources": [
+        {
+          "from": "build/generated/ireader-update",
+          "to": "ireader-update"
+        }
+      ],
       "hardenedRuntime": false,
       "artifactName": "IReader-${version}-mac.${ext}"
     },
