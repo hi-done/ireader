@@ -153,7 +153,7 @@
               <span v-else-if="state === 'ready'" class="update-text">
                 {{ t('settings.update.ready', { version: newVersion ?? '' }) }}
               </span>
-              <span v-else-if="errorMsg" class="update-text update-error">{{ errorMsg }}</span>
+              <span v-if="errorMsg" class="update-text update-error">{{ errorMsg }}</span>
 
               <div class="update-actions">
                 <button v-if="notesText && state === 'available'" class="ghost" @click="showNotes = !showNotes">
@@ -161,14 +161,15 @@
                 </button>
                 <button v-if="state === 'downloading'" disabled>{{ t('settings.update.downloading') }}</button>
                 <button v-else-if="state === 'checking'" disabled>{{ t('settings.update.checkingButton') }}</button>
-                <button v-else-if="state === 'ready'" class="primary" @click="install">
-                  {{ t('settings.update.restart') }}
+                <button v-else-if="state === 'ready'" class="primary" :disabled="installing" @click="install">
+                  {{ t(installing ? 'settings.update.installing' : 'settings.update.restart') }}
                 </button>
                 <button v-else-if="state === 'available'" class="primary" @click="downloadOrOpen">
                   {{ autoSupported ? t('settings.update.download') : t('settings.update.gotoDownload') }}
                 </button>
                 <button v-else-if="errorMsg" @click="retry">{{ t('common.retry') }}</button>
                 <button v-else @click="check">{{ t('settings.update.check') }}</button>
+                <button v-if="manualLink && releaseUrl" @click="openRelease">{{ t('settings.update.gotoDownload') }}</button>
               </div>
             </div>
           </div>
@@ -242,6 +243,8 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   // 只取消进度订阅：主进程下载任务继续，回到本页经 updater:status 恢复
+  clearTimeout(restoreTimer)
+  disposed = true
   cancelProgress?.()
 })
 
@@ -261,6 +264,8 @@ type UpdateState = 'idle' | 'checking' | 'available' | 'notAvailable' | 'downloa
 
 const currentVersion = ref('')
 const autoSupported = ref(true)
+const installing = ref(false)
+const manualLink = ref(false)
 const state = ref<UpdateState>('idle')
 const newVersion = ref<string | null>(null)
 const notesText = ref('')
@@ -283,6 +288,9 @@ const progressText = computed(() => {
   return `${progressPercent.value}% · ${formatBytes(p.transferred)} / ${formatBytes(p.total)} · ${formatSpeed(p.bytesPerSecond)}`
 })
 
+let restoreTimer: ReturnType<typeof setTimeout> | undefined
+let disposed = false
+
 async function restoreStatus() {
   try {
     const s = await ipc.updater.status()
@@ -291,6 +299,10 @@ async function restoreStatus() {
     state.value = s.state
     newVersion.value = s.newVersion
     progress.value = s.progress
+    // 离开设置页后原下载调用仍在进行。重新进入时只查询本地状态，直至校验结束。
+    if (!disposed && (s.state === 'downloading' || s.state === 'checking')) {
+      restoreTimer = setTimeout(restoreStatus, 800)
+    }
   } catch {
     // status 为本地 IPC 不应失败；兜底显示占位符
     currentVersion.value = '—'
@@ -301,6 +313,7 @@ async function check() {
   if (state.value === 'checking' || state.value === 'downloading') return
   state.value = 'checking'
   errorMsg.value = ''
+  manualLink.value = false
   lastAction = 'check'
   try {
     const result = await ipc.updater.check()
@@ -320,6 +333,7 @@ async function check() {
 async function download() {
   if (state.value !== 'available') return
   state.value = 'downloading'
+  manualLink.value = false
   errorMsg.value = ''
   progress.value = null
   lastAction = 'download'
@@ -329,15 +343,22 @@ async function download() {
   } catch (e) {
     // 失败回 available：保留「下载更新」按钮供重试
     state.value = 'available'
-    errorMsg.value = e instanceof IpcError ? localizeError(e) : t('settings.update.downloadFailed')
+    manualLink.value = e instanceof IpcError && e.code === 'UPDATER_FAILED'
+    errorMsg.value = e instanceof IpcError && e.code !== 'UPDATER_FAILED' ? localizeError(e) : t('settings.update.downloadFailed')
   }
 }
 
-/** available 态主按钮：Windows 走下载，macOS 跳转浏览器（Release 页，主进程白名单放行） */
+/** available 态主按钮：支持应用内更新时下载，其他环境跳转浏览器（Release 页，主进程白名单放行） */
 async function downloadOrOpen() {
   if (autoSupported.value) {
     await download()
-  } else if (releaseUrl) {
+  } else {
+    await openRelease()
+  }
+}
+
+async function openRelease() {
+  if (releaseUrl) {
     try {
       await ipc.shell.openExternal(releaseUrl)
     } catch {
@@ -346,9 +367,18 @@ async function downloadOrOpen() {
   }
 }
 
-function install() {
-  // 安装即退出应用（静默装回原目录并自动重启），返回值无消费方
-  ipc.updater.install()
+async function install() {
+  if (installing.value) return
+  installing.value = true
+  errorMsg.value = ''
+  try {
+    await ipc.updater.install()
+  } catch (e) {
+    await restoreStatus()
+    errorMsg.value = e instanceof IpcError ? localizeError(e) : t('settings.update.downloadFailed')
+  } finally {
+    installing.value = false
+  }
 }
 
 function retry() {

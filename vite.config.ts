@@ -1,4 +1,6 @@
 import { defineConfig } from 'vite'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import electron from 'vite-plugin-electron/simple'
 import vue from '@vitejs/plugin-vue'
@@ -12,6 +14,9 @@ export default defineConfig({
         // Shortcut of `build.lib.entry`.
         entry: 'electron/main.ts',
         vite: {
+          define: {
+            __DB_SOURCE_HASH__: JSON.stringify(createHash('sha256').update(readFileSync('electron/db/database.ts')).digest('hex')),
+          },
           build: {
             rollupOptions: {
               // better-sqlite3 等原生模块是 CJS，不能被打成 ESM，必须 external；

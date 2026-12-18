@@ -359,6 +359,8 @@ export const zhCN = {
   'error.INVALID_PARAMS': '参数无效',
   'error.DB_ERROR': '数据库操作失败',
   'error.UPDATER_UNAVAILABLE': '当前环境不支持检查更新',
+  'settings.update.installing': '正在准备安装…',
+  'error.UPDATER_INVALID': '更新包校验失败或与本机不兼容，已停止安装',
   'error.UPDATER_FAILED': '检查更新失败，请检查网络后重试',
   'error.AI_NOT_CONFIGURED': 'AI 翻译未启用或未选择配置',
   'error.AI_AUTH_FAILED': 'AI 服务鉴权失败，请检查 API Key',

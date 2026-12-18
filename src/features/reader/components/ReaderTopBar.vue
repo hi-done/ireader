@@ -1,5 +1,5 @@
 <template>
-  <header class="top-bar" :class="{ visible }" :style="{ zIndex }">
+  <header class="top-bar" :class="{ visible, fullscreen: isFullscreen }" :style="{ zIndex }">
     <button class="icon-btn" @click="$emit('back')">{{ backLabel }}</button>
     <span class="title">{{ title }}</span>
     <button
@@ -23,6 +23,8 @@
 </template>
 
 <script setup lang="ts">
+import { isFullscreen } from '../../../shared/platform/fullscreen'
+
 withDefaults(
   defineProps<{
     visible: boolean

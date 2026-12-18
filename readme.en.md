@@ -25,7 +25,8 @@ Import · Collections · Spaces · Immersive reading · Resume where you left of
 
 ## ✨ Highlights
 
-- 📴 **Fully offline** — zero network requests except the manual "Check for updates" in Settings and the AI translation you trigger yourself; books, covers, progress and translations stay on your machine. The custom `ireader://` protocol serves files by id without exposing local paths
+- 📴 **Offline reading** — IReader connects only when you check for or download updates or request an AI translation. Books, covers, progress and translations stay on your device. The `ireader://` protocol serves files by ID without exposing local paths.
+- 🔄 **In-app updates** — Windows and macOS support incremental downloads. Choose **Restart and install** when the download finishes.
 - 📚 **Multi-format** — import PDF, EPUB, CBZ / ZIP comic archives and image-based comic MOBI files, all sharing the library, collections and resume support; PDF renders through the pdf.js canvas pipeline, EPUB uses epub.js pagination (image-based manga in side-by-side spreads, text-based books flow-paginated), CBZ / ZIP and MOBI are read on demand in the main process and served page by page, reusing the entire PDF paging pipeline; one set of reading preferences and shortcuts
 - 🌐 **Trilingual UI** — Settings → General → Language offers Follow system / 中文 / English / 日本語; changes take effect instantly and persist across restarts, with dates, durations, plurals and title sorting adapting to the current language
 - 📖 **Immersive reading** — single / double-page layouts with three directions: right-to-left (manga), left-to-right (webtoon) and top-to-bottom (strip comics) — the two horizontal directions use the canvas-drawn paper-curl animation, while top-to-bottom switches to continuous vertical scrolling with a fixed 16px gap and no page-turn animation; a pure-black viewport fills the screen while top and bottom bars appear near the edges and hide automatically; fit-width long pages support continuous wheel scrolling and turn the page at the edges
@@ -75,7 +76,15 @@ Get the installer for your platform from the [**Releases**](../../releases) page
 >
 > **Windows unsigned note**: the installer is unsigned. If SmartScreen blocks the first run, click **More info** → **Run anyway**.
 
-**In-app updates**: installed users can click "Check for updates" under Settings → About. Windows supports incremental updates (only changed parts are downloaded, then a one-click restart installs silently); macOS cannot install in-app without a Developer ID certificate, so a detected update opens the browser to the Releases page for download.
+### In-app updates
+
+Go to **Settings → About → Check for updates**. When a new version is available, choose **Download update**, then **Restart and install**.
+
+**Upgrading a Mac from v2.1.2 or earlier?** Download the DMG for v2.1.3 or later from [Releases](../../releases). Quit IReader and drag `IReader.app` into `/Applications` or `~/Applications`, replacing the old copy. You can then update from within the app.
+
+- **First download** — IReader usually downloads the full DMG once. Later updates reuse the cached installer and download only changed blocks. If the cache is unavailable, too much has changed, or the server ignores range requests, IReader downloads the full image.
+- **Manual installation** — If prompted, open the downloaded DMG, quit IReader and replace the app. This can happen when the install folder is read-only, database initialization code changes or macOS blocks the replacement.
+- **Verification failed** — Installation stops. Check again or get a compatible installer from the official Releases page. The project signature verifies the update source. macOS may still ask you to approve the app.
 
 ## ⌨️ Shortcuts
 
@@ -174,7 +183,7 @@ Get the installer for your platform from the [**Releases**](../../releases) page
 
 A per-book progress record overrides the global defaults (the "Cover solo / Cover paired" button in the comic and image-based EPUB reader toolbar overrides it for a single book).
 
-The Data group in Settings provides the reading statistics, bulk manga management (spaces / removal) and AI configuration (AI extensions) entries; the About group shows the current version and checks for updates (incremental updates on Windows, browser download on macOS).
+In Settings, **Data** contains reading statistics, bulk manga management and AI configuration. **About** shows the current version and lets you check for incremental updates on Windows and macOS.
 
 </details>
 
@@ -259,10 +268,10 @@ Issues and pull requests are welcome.
 ## 📦 Packaging and release
 
 ```bash
-npm run build      # type check → vite build → electron-builder
+npm run build      # macOS compiles the update helper before type checking, Vite and packaging
 ```
 
-Artifacts go to `release/<version>/`:
+Building on macOS requires the Xcode Command Line Tools with `swiftc`. Users can install and update without developer tools. The main build outputs are in `release/<version>/`.
 
 - `IReader-<version>-mac.dmg` — macOS disk image
 - `mac-arm64/IReader.app` — ready-to-run app bundle
@@ -275,7 +284,13 @@ Notes:
 
 ### Publishing to GitHub Releases
 
-Installers are not committed to git (`.gitignore` ignores `release/`); **GitHub Actions builds and publishes them automatically** — pushing a version tag like `v*` triggers the workflow: type check and tests first, then builds on macOS and Windows, attaching artifacts to the Release with auto-generated notes.
+Pushing a `v*` version tag starts checks and both platform builds in parallel. GitHub Actions publishes the installers, update files and generated release notes only after all three jobs succeed.
+
+**Signing Mac updates**
+
+After the Mac build, `scripts/sign-mac-update.mjs` signs the manifest using the Ed25519 private key in the `MAC_UPDATE_PRIVATE_KEY` repository secret (PKCS#8 PEM). A missing key or a mismatch with `electron/services/macUpdate/publicKey.json` stops the release. Back up the key outside the repository, keep it out of logs and restrict who can push release tags. Before rotating keys, ship a transition build that trusts both public keys.
+
+Publish the DMG, its `.dmg.blockmap`, `latest-mac.yml`, `mac-update.json` and `mac-update.sig` together. The updater reuses a cached image only when its version and architecture match the running app.
 
 **Standard release flow** (requires a clean git working tree):
 
@@ -306,8 +321,7 @@ git tag -f vx.y.z                   # move the local tag to the fixed commit
 git push origin vx.y.z              # push the tag alone to trigger a new build
 ```
 
-Manual local build (fallback): run `npm run build`, then
-`gh release create v<version> "release/<version>/IReader-<version>-mac.dmg" --title "v<version>" --notes "release notes"`.
+For local testing, run `npm run build -- --publish never`. Use the release workflow for distribution so that all signatures and update files are included.
 
 ## 📄 License
 
