@@ -138,14 +138,18 @@ const tap = computed(() => {
 </script>
 
 <style scoped>
-.kitten { transform-origin: 301px 541px; }
+.kitten { transform-origin: 301px 541px; isolation: isolate; }
 .idle .blink, .scan, .page-paw { opacity: 0; }
 .spark { transform-origin: 366px 212px; }
 .sleep-sign { opacity: 0; }
 .sleep-sign.asleep { opacity: 1; }
 .zzz { transform: translate(144px, 46px) scale(.75); transform-origin: 280px 60px; }
 @media (prefers-reduced-motion: no-preference) {
-  .settle-enter-active, .settle-leave-active { transition: opacity 100ms ease-in-out; }
+  /* 在小猫内部叠加新旧姿势的覆盖率，避免过渡时书页轮廓透过前爪。 */
+  .settle-enter-active, .settle-leave-active {
+    mix-blend-mode: plus-lighter;
+    transition: opacity 100ms ease-in-out;
+  }
   .settle-enter-from, .settle-leave-to { opacity: 0; }
   .kitten { transition: rotate 260ms ease-out; }
   .gaze { transition: transform 140ms ease-out; }
