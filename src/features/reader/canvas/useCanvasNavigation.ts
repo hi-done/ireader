@@ -167,6 +167,7 @@ export function useCanvasNavigation(options: {
     if (!toSnap || !target || !rootEl.value) return
 
     playTurnCurlHoldingAi({
+      singlePage: reader.mode === 'single',
       container: rootEl.value,
       target,
       from: fromSnap,
@@ -254,6 +255,7 @@ export function useCanvasNavigation(options: {
     }
     const dir: 'forward' | 'back' = finalIndex > startIndex ? 'forward' : 'back'
     playTurnCurlHoldingAi({
+      singlePage: reader.mode === 'single',
       container: rootEl.value,
       target,
       from: fromSnap,
@@ -401,6 +403,7 @@ export function useCanvasNavigation(options: {
     if (!toSnap) return
     const fromRight = (dir === 'forward') === (reader.direction === 'ltr')
     playTurnCurlHoldingAi({
+      singlePage: reader.mode === 'single',
       container: rootEl.value,
       target,
       from: fromSnap,

@@ -125,6 +125,8 @@ export interface Settings {
   defaultMode: ReadingMode
   defaultDirection: Direction
   theme: 'light' | 'dark' | 'system'
+  /** 横向翻页效果，默认沿用纸张卷曲 */
+  pageTurnEffect: 'curl' | 'flip3d' | 'fold3d' | 'fade'
   preloadSpreads: number // 0-4
   coverSinglePage: boolean
   /** EPUB 字号百分比（100 = 默认） */
@@ -139,6 +141,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultMode: 'single',
   defaultDirection: 'rtl',
   theme: 'system',
+  pageTurnEffect: 'curl',
   preloadSpreads: 2,
   coverSinglePage: true,
   epubFontSize: 100,

@@ -23,9 +23,16 @@ export interface PageCurlHandle {
 
 export const SINGLE_TURN_DURATION_MS = 320
 
-/** 播放卷曲并在自然结束或取消时揭除覆盖层。 */
-export function playPageCurl(opts: PageCurlOptions): PageCurlHandle {
-  const { container, target, from, to, fromRight, zIndex = 5, onDone } = opts
+/**
+ * 画布翻页动画共享快照定位、首帧交接及取消逻辑。
+ * @param opts 动画区域与起点快照
+ * @param draw 按逻辑尺寸和归一化时间绘制一帧
+ */
+export function playCanvasTurn(
+  opts: PageCurlOptions,
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number, t: number) => void
+): PageCurlHandle {
+  const { container, target, from, zIndex = 5, onDone } = opts
   const duration = opts.duration ?? 450
   const dpr = window.devicePixelRatio || 1
 
@@ -69,10 +76,6 @@ export function playPageCurl(opts: PageCurlOptions): PageCurlHandle {
     onDone?.()
   }
 
-  // 先按从右往左计算折面，只镜像几何，让左右翻的纸角动作一致。
-  const direction = fromRight ? 1 : -1
-  const x = (position: number) => fromRight ? position : w - position
-
   // 先同步铺好完整旧页，遮罩撤下及新旧画布交接时都有可见画面。
   ctx.drawImage(from, 0, 0, w, h)
   const start = performance.now()
@@ -83,6 +86,26 @@ export function playPageCurl(opts: PageCurlOptions): PageCurlHandle {
       finish()
       return
     }
+
+    draw(ctx, w, h, t)
+    raf = requestAnimationFrame(frame)
+  }
+
+  raf = requestAnimationFrame(frame)
+
+  return {
+    cancel: finish,
+  }
+}
+
+/** 播放卷曲并在自然结束或取消时揭除覆盖层。 */
+export function playPageCurl(opts: PageCurlOptions): PageCurlHandle {
+  const { from, to, fromRight } = opts
+  const dpr = window.devicePixelRatio || 1
+  return playCanvasTurn(opts, (ctx, w, h, t) => {
+    // 先按从右往左计算折面，只镜像几何，让左右翻的纸角动作一致。
+    const direction = fromRight ? 1 : -1
+    const x = (position: number) => fromRight ? position : w - position
 
     // 上侧纸角先离开，随后折线带着下侧边缘越过页面。
     const progress = 1 - (1 - t) ** 2 * (1 + 0.65 * t)
@@ -133,7 +156,7 @@ export function playPageCurl(opts: PageCurlOptions): PageCurlHandle {
     ctx.restore()
 
     if (showCurl) {
-      const overlap = w / overlay.width * 0.55
+      const overlap = w / ctx.canvas.width * 0.55
       const projectStrip = (
         sourceStart: number, sourceEnd: number,
         projectedStart: number, projectedEnd: number,
@@ -175,13 +198,5 @@ export function playPageCurl(opts: PageCurlOptions): PageCurlHandle {
       const tail = w - arcLength
       projectStrip(arcLength, w, 0, -tail * 0.82, 'rgba(228,224,214,0.83)')
     }
-
-    raf = requestAnimationFrame(frame)
-  }
-
-  raf = requestAnimationFrame(frame)
-
-  return {
-    cancel: finish,
-  }
+  })
 }
