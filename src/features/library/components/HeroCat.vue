@@ -57,6 +57,8 @@ import { t } from '../../../shared/i18n/index'
 import { catWalkDistance, catWalkFrame, nextCatPose, type CatPose } from '../services/heroCat'
 import HeroCatBody from './HeroCatBody.vue'
 
+const props = defineProps<{ preview?: boolean }>()
+
 const actions = ['walk', 'read', 'sleep'] as const
 const stage = ref<HTMLDivElement | null>(null)
 const home = ref<HTMLDivElement | null>(null)
@@ -192,7 +194,7 @@ const observer = new ResizeObserver(() => {
 function reset() {
   cancelWake()
   afterWake = null
-  startPose('idle')
+  startPose(props.preview && !reducedMotion.matches ? 'read' : 'idle')
 }
 onMounted(() => {
   if (stage.value) observer.observe(stage.value)

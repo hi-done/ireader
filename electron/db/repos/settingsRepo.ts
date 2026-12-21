@@ -2,7 +2,7 @@
 // 对应设计文档 §5.1 / §4.4
 
 import { getDatabase } from '../database'
-import { DEFAULT_SETTINGS, normalizeAiSettings, type Settings } from '../../../shared/types'
+import { DEFAULT_SETTINGS, PET_IDS, normalizeAiSettings, type Settings } from '../../../shared/types'
 
 const SETTINGS_KEY = 'app'
 
@@ -20,7 +20,14 @@ export const settingsRepo = {
     try {
       // 浅合并后 ai 单独归一：旧库没有该字段，或持久化了手改脏数据时逐字段回退
       const parsed = JSON.parse(row.value) as Partial<Settings>
-      return { ...DEFAULT_SETTINGS, ...parsed, ai: normalizeAiSettings(parsed.ai) }
+      // 已移除的宠物不再参与选择，保留仍在列表中的宠物昵称。
+      const activePet = PET_IDS.find(id => id === parsed.activePet) ?? DEFAULT_SETTINGS.activePet
+      const petNames: Settings['petNames'] = {}
+      for (const id of PET_IDS) {
+        const name = parsed.petNames?.[id]
+        if (typeof name === 'string' && name.trim()) petNames[id] = name.trim()
+      }
+      return { ...DEFAULT_SETTINGS, ...parsed, activePet, petNames, ai: normalizeAiSettings(parsed.ai) }
     } catch {
       return defaultSettings()
     }

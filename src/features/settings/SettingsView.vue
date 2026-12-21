@@ -74,6 +74,22 @@
               @change="save"
             />
           </div>
+          <button class="row row-link" @click="router.push('/settings/pets')">
+            <span class="row-label">{{ t('settings.pets.title') }}</span>
+            <span class="row-value">
+              {{ t('settings.pets.hint') }}
+              <svg class="chevron" width="7" height="12" viewBox="0 0 7 12" aria-hidden="true">
+                <path
+                  d="M1 1 L6 6 L1 11"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </span>
+          </button>
         </div>
       </section>
 

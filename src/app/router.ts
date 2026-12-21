@@ -22,6 +22,11 @@ const router = createRouter({
       component: () => import('../features/settings/SettingsView.vue'),
     },
     {
+      path: '/settings/pets',
+      name: 'pets',
+      component: () => import('../features/settings/PetSpaceView.vue'),
+    },
+    {
       path: '/stats',
       name: 'stats',
       component: () => import('../features/reading-stats/ReadingStatsView.vue'),

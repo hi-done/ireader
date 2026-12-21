@@ -121,7 +121,13 @@ export interface AiSettings {
   providers: AiProviderConfig[]
 }
 
+export const PET_IDS = ['silver'] as const
+export type PetId = typeof PET_IDS[number]
+
 export interface Settings {
+  petVisible: boolean
+  activePet: PetId
+  petNames: Partial<Record<PetId, string>>
   defaultMode: ReadingMode
   defaultDirection: Direction
   theme: 'light' | 'dark' | 'system'
@@ -140,6 +146,9 @@ export interface Settings {
 export const DEFAULT_SETTINGS: Settings = {
   defaultMode: 'single',
   defaultDirection: 'rtl',
+  petVisible: true,
+  activePet: 'silver',
+  petNames: {},
   theme: 'system',
   pageTurnEffect: 'curl',
   preloadSpreads: 2,

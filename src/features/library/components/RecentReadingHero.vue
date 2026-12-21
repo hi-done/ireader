@@ -22,7 +22,8 @@
         {{ t(book.progress && !finished ? 'library.hero.resume' : 'library.hero.open') }}
       </button>
     </div>
-    <HeroCat ref="cat" class="hero-cat" />
+    <HeroCat v-if="settingsStore.settings.petVisible" ref="cat" class="hero-cat"
+      :title="settingsStore.settings.petNames[settingsStore.settings.activePet]" />
   </section>
 </template>
 
@@ -32,10 +33,12 @@ import type { Book } from '../../../../shared/types'
 import { t } from '../../../shared/i18n/index'
 import { isReadingComplete, progressPercentOf, thumbPageOf } from '../../reader/model/bookProgress'
 import { getPdfPageThumb, resolveCurrentPageThumb } from '../services/pageThumbnail'
+import { useSettingsStore } from '../../settings/stores/settings'
 import HeroCat from './HeroCat.vue'
 
 const props = defineProps<{ book: Book }>()
 const emit = defineEmits<{ open: [bookId: number] }>()
+const settingsStore = useSettingsStore()
 const cat = ref<InstanceType<typeof HeroCat> | null>(null)
 
 const page = computed(() => thumbPageOf(props.book))
