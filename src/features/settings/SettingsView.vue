@@ -65,6 +65,15 @@
               @change="save"
             />
           </div>
+          <div class="row">
+            <span class="row-label">{{ t('settings.pageTurnEffect.label') }}</span>
+            <SelectMenu
+              v-model="form.pageTurnEffect"
+              :options="PAGE_TURN_OPTIONS"
+              :label="t('settings.pageTurnEffect.label')"
+              @change="save"
+            />
+          </div>
         </div>
       </section>
 
@@ -201,7 +210,7 @@ import { t } from '../../shared/i18n/index';
 import { localizeError } from '../../shared/i18n/errors';
 import type { SelectOption } from '../../shared/ui/selectMenu';
 import SelectMenu from '../../shared/ui/SelectMenu.vue';
-import type { Direction, LocalePreference, ReadingMode, UpdateProgress } from '../../../shared/types';
+import type { Direction, LocalePreference, ReadingMode, Settings, UpdateProgress } from '../../../shared/types';
 
 const router = useRouter()
 const settingsStore = useSettingsStore()
@@ -224,6 +233,12 @@ const DIRECTION_OPTIONS = computed<SelectOption<Direction>[]>(() => [
   { value: 'ltr', label: t('settings.direction.ltr') },
   { value: 'rtl', label: t('settings.direction.rtl') },
   { value: 'ttb', label: t('settings.direction.ttb') },
+])
+const PAGE_TURN_OPTIONS = computed<SelectOption<Settings['pageTurnEffect']>[]>(() => [
+  { value: 'curl', label: t('settings.pageTurnEffect.curl') },
+  { value: 'flip3d', label: t('settings.pageTurnEffect.flip3d') },
+  { value: 'fold3d', label: t('settings.pageTurnEffect.fold3d') },
+  { value: 'fade', label: t('settings.pageTurnEffect.fade') },
 ])
 const THEME_OPTIONS = computed<SelectOption<'system' | 'light' | 'dark'>[]>(() => [
   { value: 'system', label: t('settings.theme.system') },

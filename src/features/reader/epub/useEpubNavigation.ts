@@ -341,7 +341,10 @@ export function useEpubNavigation(options: {
     const fromRight = (dir === 'forward') === (store.direction === 'ltr')
     pushNavDiag(`[curl] burst play ${dir} from=${startIndex} to=${finalIndex}`)
     // 补播卷曲归单例管理：期间的新输入会揭除它并让队列继续消费
-    const handle = playTurnCurl({ container: root, target: area, from, fromRight, zIndex: 1 })
+    const handle = playTurnCurl({
+      singlePage: store.spread === 'none',
+      container: root, target: area, from, fromRight, zIndex: 1,
+    })
     // 卷曲首帧已画出起点全幅 → 双 rAF 后揭罩（无缝）；带画布身份校验，绝不揭后续新会话的遮罩
     void doubleRaf().then(() => removeTurnCover('burst', from))
     await handle.done
@@ -508,6 +511,7 @@ export function useEpubNavigation(options: {
         `cap=${Math.round(tCap - t0)} nav=${Math.round(tNav - tCap)} img=${Math.round(tPlay - tNav)}`
       )
       const handle = playTurnCurl({
+        singlePage: store.spread === 'none',
         container: root,
         target: area,
         from,
@@ -658,7 +662,10 @@ export function useEpubNavigation(options: {
     pushNavDiag(`[curl] slide play ${dir}`)
     // 补播卷曲归单例管理：期间的新翻页会揭除它并让队列继续消费
     // zIndex 1 同主翻页：低于控制栏 z2，底栏保持叠在动画之上
-    await playTurnCurl({ container: root, target: area, from, fromRight, zIndex: 1 }).done
+    await playTurnCurl({
+      singlePage: store.spread === 'none',
+      container: root, target: area, from, fromRight, zIndex: 1,
+    }).done
   }
 
   onScopeDispose(() => {
