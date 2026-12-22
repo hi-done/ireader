@@ -93,7 +93,7 @@ export const zhCN = {
   'settings.update.downloadFailed': '下载更新失败',
 
   // —— 文库主页与合集 ——
-  'library.title': '漫画文库',
+  'library.title': '漫读空间',
   'library.subtitle': '本地离线阅读，随时接续上次的进度',
   'library.hero.recent': '最近阅读',
   'library.hero.progress': '阅读进度',
@@ -102,8 +102,8 @@ export const zhCN = {
   'library.hero.noProgress': '暂无进度',
   'library.hero.resume': '继续阅读',
   'library.hero.open': '打开书籍',
-  'library.import': '＋ 导入书籍',
-  'library.importPlain': '导入书籍',
+  'library.import': '导入',
+  'library.importFiles': '导入文件',
   'library.importFolder': '导入文件夹',
   'library.search.placeholder': '搜索书名…',
   'library.sort.label': '排序方式',

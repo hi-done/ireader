@@ -97,7 +97,7 @@ export const ja = {
   'settings.update.downloadFailed': '更新のダウンロードに失敗しました',
 
   // —— ライブラリ ——
-  'library.title': '漫画ライブラリ',
+  'library.title': 'マンガスペース',
   'library.subtitle': 'オフラインで読めて、前回の続きからすぐ再開',
   'library.hero.recent': '最近読んだ本',
   'library.hero.progress': '読書の進捗',
@@ -106,8 +106,8 @@ export const ja = {
   'library.hero.noProgress': '保存済みの進捗なし',
   'library.hero.resume': '続きを読む',
   'library.hero.open': '本を開く',
-  'library.import': '＋ 本をインポート',
-  'library.importPlain': '本をインポート',
+  'library.import': 'インポート',
+  'library.importFiles': 'ファイルをインポート',
   'library.importFolder': 'フォルダをインポート',
   'library.search.placeholder': 'タイトルを検索…',
   'library.sort.label': '並び替え',

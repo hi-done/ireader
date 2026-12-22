@@ -97,7 +97,7 @@ export const en = {
   'settings.update.downloadFailed': 'Failed to download the update',
 
   // —— Library ——
-  'library.title': 'Manga Library',
+  'library.title': 'Manga Space',
   'library.subtitle': 'Read offline and pick up right where you left off',
   'library.hero.recent': 'Recently read',
   'library.hero.progress': 'Reading progress',
@@ -106,8 +106,8 @@ export const en = {
   'library.hero.noProgress': 'No saved progress',
   'library.hero.resume': 'Continue reading',
   'library.hero.open': 'Open book',
-  'library.import': '+ Import books',
-  'library.importPlain': 'Import books',
+  'library.import': 'Import',
+  'library.importFiles': 'Import files',
   'library.importFolder': 'Import folder',
   'library.search.placeholder': 'Search titles…',
   'library.sort.label': 'Sort by',

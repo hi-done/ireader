@@ -24,8 +24,7 @@
         <span v-if="activeSpaceTitle" class="active-space" :title="activeSpaceTitle">{{ activeSpaceTitle }}</span>
       </div>
       <div class="home-head-actions">
-        <button class="btn-primary" @click="onImportFiles">{{ t('library.import') }}</button>
-        <button @click="onImportFolder">{{ t('library.importFolder') }}</button>
+        <ImportMenu @files="onImportFiles" @folder="onImportFolder" />
         <RouterLink class="settings-link" to="/settings">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 3.5 14 5l2.5-.3 1 2.3 2.3 1-.3 2.5 1.5 1.5-1.5 2 .3 2.5-2.3 1-1 2.3-2.5-.3-2 1.5-2-1.5-2.5.3-1-2.3-2.3-1 .3-2.5-1.5-2 1.5-1.5-.3-2.5 2.3-1 1-2.3L10 5z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
@@ -44,9 +43,7 @@
         <span class="collection-meta">{{ tp('common.bookCount', collectionBooks.length) }}</span>
       </div>
       <div class="collection-head-actions">
-        <button class="btn-primary" @click="onImportFiles">{{ t('library.import') }}</button>
-        <button @click="onImportFolder">{{ t('library.importFolder') }}</button>
-        <button @click="addFromHome = true">{{ t('library.collection.addFromHome') }}</button>
+        <ImportMenu show-from-home @files="onImportFiles" @folder="onImportFolder" @from-home="addFromHome = true" />
         <div ref="collectionActions" class="collection-actions" @focusout="onCollectionActionsFocusOut"
           @keydown.esc="onCollectionActionsEscape">
           <button ref="collectionActionsTrigger" type="button" class="collection-more"
@@ -178,9 +175,8 @@
 
         <section v-else class="state-tip empty" :key="'empty-' + library.activeSpaceId">
           <p>{{ library.keyword ? t('library.empty.noMatch') : t(library.activeSpaceId === null ? 'library.empty.title' : 'space.empty') }}</p>
-          <div v-if="!library.keyword" class="empty-actions">
-            <button class="btn-primary" @click="onImportFiles">{{ t('library.importPlain') }}</button>
-            <button class="ghost" @click="onImportFolder">{{ t('library.importFolder') }}</button>
+          <div v-if="!library.keyword && library.activeSpaceId === null" class="empty-actions">
+            <ImportMenu @files="onImportFiles" @folder="onImportFolder" />
           </div>
         </section>
       </div>
@@ -279,6 +275,7 @@ import { useLibraryStore } from './stores/library';
 import { coverQueueState, enqueueCovers } from './services/coverQueue';
 import type { SelectOption } from '../../shared/ui/selectMenu';
 import SelectMenu from '../../shared/ui/SelectMenu.vue';
+import ImportMenu from './components/ImportMenu.vue'
 import SpaceSidebar from './components/SpaceSidebar.vue'
 import RecentReadingHero from './components/RecentReadingHero.vue'
 import BookCard from './components/BookCard.vue';
@@ -487,7 +484,14 @@ onUnmounted(() => {
 .sidebar-slot > * { width: calc(var(--sidebar-width) - 16px); }
 .spaces-open .sidebar-slot { opacity: 1; }
 .home-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
-.active-space { max-width: min(220px, 60cqw); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.active-space {
+  max-width: min(220px, 60cqw);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
 .space-trigger {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 0; font: inherit; color: inherit; background: transparent; border: 0; text-align: start;
@@ -538,10 +542,34 @@ onUnmounted(() => {
   flex-direction: column;
 }
 
+/* 本地字体仅含各语言 library.title 用字，改标题时需同步更新字体子集。 */
+@font-face {
+  font-family: 'Long Cang';
+  src: url('/fonts/longcang.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Allison';
+  src: url('/fonts/allison.ttf') format('truetype');
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'New Tegomin';
+  src: url('/fonts/newtegomin.ttf') format('truetype');
+  font-display: swap;
+}
+
 .home-head h1 {
   margin: 0;
-  font-size: 28px;
+  font-size: 32px;
+  font-weight: 400;
 }
+
+.home-head h1:lang(zh) { font-family: 'Long Cang', cursive; }
+.home-head h1:lang(en) { font-family: 'Allison', cursive; }
+.home-head h1:lang(ja) { font-family: 'New Tegomin', serif; }
 
 .home-head-actions, .settings-link {
   display: flex;
@@ -565,9 +593,7 @@ onUnmounted(() => {
 }
 
 /* 分别过渡渐变两端的颜色，避免替换整张背景时发生跳变。 */
-.home-head .btn-primary,
-.collection-head .btn-primary,
-.empty-actions .btn-primary,
+.library-view :deep(.import-trigger),
 .library-view :deep(.recent-hero .btn-primary) {
   color: #211939;
   background: linear-gradient(110deg, var(--library-action-indigo, #a695f0), var(--library-action-ice, #bdeaff));
@@ -578,18 +604,14 @@ onUnmounted(() => {
     opacity 150ms ease, transform 100ms ease;
 }
 
-.home-head .btn-primary:hover:not(:disabled),
-.collection-head .btn-primary:hover:not(:disabled),
-.empty-actions .btn-primary:hover:not(:disabled),
+.library-view :deep(.import-trigger:hover:not(:disabled)),
 .library-view :deep(.recent-hero .btn-primary:hover:not(:disabled)) {
   --library-action-indigo: #9987e7;
   --library-action-ice: #a7e0fa;
   background-color: transparent;
 }
 
-.home-head .btn-primary:focus-visible,
-.collection-head .btn-primary:focus-visible,
-.empty-actions .btn-primary:focus-visible,
+.library-view :deep(.import-trigger:focus-visible),
 .library-view :deep(.recent-hero .btn-primary:focus-visible) {
   outline: 2px solid var(--brand);
   outline-offset: 3px;
@@ -738,7 +760,7 @@ onUnmounted(() => {
   .collection-head { padding-inline: 20px; }
   .collection-head-info { flex: 1 1 0; gap: 8px; }
   .collection-head-actions { flex: 0 1 auto; gap: 4px; }
-  .collection-head-actions > button { padding-inline: 8px; }
+  .collection-head-actions > button, .collection-head-actions :deep(.import-trigger) { padding-inline: 8px; }
 }
 
 .collection-actions {
