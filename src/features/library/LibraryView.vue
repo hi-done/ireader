@@ -122,7 +122,7 @@
         </section>
       </div>
 
-      <aside class="collection-side">
+      <aside class="collection-side home-glass">
         <h2 class="side-title">{{ t('library.collection.sideTitle') }}</h2>
         <div class="side-center">
           <ContinueReadingBook
@@ -483,7 +483,7 @@ onUnmounted(() => {
 }
 .sidebar-slot > * { width: calc(var(--sidebar-width) - 16px); }
 .spaces-open .sidebar-slot { opacity: 1; }
-.home-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; min-width: 0; }
+.home-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 6px; min-width: 0; }
 .active-space {
   max-width: min(220px, 60cqw);
   overflow: hidden;
@@ -641,31 +641,29 @@ onUnmounted(() => {
 }
 
 .collection-side {
-  flex: 0 0 260px;
-  width: 260px;
-  flex-shrink: 0;
-  padding: 20px 24px;
-  background: var(--surface);
-  border-left: 1px solid var(--border);
+  /* 与左侧空间栏镜像留白。 */
+  flex: 0 0 300px;
+  min-width: 0;
+  margin: 20px 10px 20px 6px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
   overflow-y: auto;
 }
 
 .side-title {
-  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  min-height: 30px;
   margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  color: var(--text-secondary);
+  font-size: .9rem;
   flex-shrink: 0;
 }
 
 /* 中间区：立体书 + 书名垂直居中 */
 .side-center {
-  flex: 1;
-  min-height: 0;
+  flex: 1 0 auto;
+  padding-block: 16px;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -678,6 +676,7 @@ onUnmounted(() => {
 
 .side-nav {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
   margin-top: 0;
@@ -685,10 +684,22 @@ onUnmounted(() => {
 }
 
 .side-nav button {
+  min-height: 30px;
+  border: 1px solid var(--toolbar-line);
+  border-radius: 10px;
+  background: var(--toolbar-control);
+  color: var(--toolbar-secondary, var(--text-secondary));
   font-size: 12.5px;
   padding: 5px 12px;
   white-space: nowrap;
 }
+
+.side-nav button:hover:not(:disabled) {
+  background: var(--toolbar-tint);
+  color: var(--toolbar-accent);
+}
+
+.side-nav button:focus-visible { outline-color: var(--toolbar-accent); }
 
 .side-nav button:disabled {
   opacity: 0.4;
