@@ -1,6 +1,6 @@
 <template>
   <div class="import-menu">
-    <button class="btn-primary import-trigger" type="button" :popovertarget="menuId">
+    <button class="import-trigger" :class="ghost ? 'ghost' : 'btn-primary'" type="button" :popovertarget="menuId">
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M12 3v12m-5-5 5 5 5-5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5" />
       </svg>
@@ -39,7 +39,7 @@ import { t } from '../../../shared/i18n/index'
 
 const menuId = useId()
 const popup = ref<HTMLElement | null>(null)
-defineProps<{ showFromHome?: boolean }>()
+defineProps<{ showFromHome?: boolean; ghost?: boolean }>()
 type ImportAction = 'files' | 'folder' | 'fromHome'
 const emit = defineEmits<(event: ImportAction) => void>()
 

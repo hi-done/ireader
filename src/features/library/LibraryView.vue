@@ -23,16 +23,6 @@
         </h1>
         <span v-if="activeSpaceTitle" class="active-space" :title="activeSpaceTitle">{{ activeSpaceTitle }}</span>
       </div>
-      <div class="home-head-actions">
-        <ImportMenu @files="onImportFiles" @folder="onImportFolder" />
-        <RouterLink class="settings-link" to="/settings">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <path d="M12 3.5 14 5l2.5-.3 1 2.3 2.3 1-.3 2.5 1.5 1.5-1.5 2 .3 2.5-2.3 1-1 2.3-2.5-.3-2 1.5-2-1.5-2.5.3-1-2.3-2.3-1 .3-2.5-1.5-2 1.5-1.5-.3-2.5 2.3-1 1-2.3L10 5z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
-            <circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.45" />
-          </svg>
-          {{ t('library.settings') }}
-        </RouterLink>
-      </div>
     </header>
 
     <!-- 合集工具栏：返回、添加书籍与合集管理 -->
@@ -64,9 +54,9 @@
     </header>
 
     <RecentReadingHero v-if="!activeCollection && !library.loading && recentBook"
-      :key="library.activeSpaceId ?? 'all'" :book="recentBook" @open="openBook" />
+      :key="library.activeSpaceId ?? 'all'" :book="recentBook" @open="openBook($event, 'recent')" />
 
-    <!-- 工具行：搜索 / 排序 / 新建合集 -->
+    <!-- 首页工具栏：搜索、排序与书库操作 -->
     <div v-if="!activeCollection" class="toolbar home-toolbar home-glass">
       <div class="home-search">
         <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -97,6 +87,14 @@
         <button class="ghost home-create" @click="creatingCollection = true">
           {{ t('library.newCollection') }}
         </button>
+        <ImportMenu ghost @files="onImportFiles" @folder="onImportFolder" />
+        <RouterLink class="settings-link" to="/settings" :aria-label="t('library.settings')" :title="t('library.settings')">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 3.5 14 5l2.5-.3 1 2.3 2.3 1-.3 2.5 1.5 1.5-1.5 2 .3 2.5-2.3 1-1 2.3-2.5-.3-2 1.5-2-1.5-2.5.3-1-2.3-2.3-1 .3-2.5-1.5-2 1.5-1.5-.3-2.5 2.3-1 1-2.3L10 5z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
+            <circle cx="12" cy="12" r="2.6" stroke="currentColor" stroke-width="1.45" />
+          </svg>
+          <span>{{ t('library.settings') }}</span>
+        </RouterLink>
       </div>
     </div>
 
@@ -525,12 +523,7 @@ onUnmounted(() => {
 }
 
 .home-head {
-  display: flex;
   flex: none;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
   padding: 22px 40px 16px;
   padding-block-start: var(--library-top-inset, 22px);
 }
@@ -571,15 +564,6 @@ onUnmounted(() => {
 .home-head h1:lang(en) { font-family: 'Allison', cursive; }
 .home-head h1:lang(ja) { font-family: 'New Tegomin', serif; }
 
-.home-head-actions, .settings-link {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.settings-link svg { width: 17px; height: 17px; }
-
 @property --library-action-indigo {
   syntax: '<color>';
   inherits: false;
@@ -593,8 +577,7 @@ onUnmounted(() => {
 }
 
 /* 分别过渡渐变两端的颜色，避免替换整张背景时发生跳变。 */
-.library-view :deep(.import-trigger),
-.library-view :deep(.recent-hero .btn-primary) {
+.library-view :deep(.import-trigger.btn-primary) {
   color: #211939;
   background: linear-gradient(110deg, var(--library-action-indigo, #a695f0), var(--library-action-ice, #bdeaff));
   border: 0;
@@ -604,15 +587,13 @@ onUnmounted(() => {
     opacity 150ms ease, transform 100ms ease;
 }
 
-.library-view :deep(.import-trigger:hover:not(:disabled)),
-.library-view :deep(.recent-hero .btn-primary:hover:not(:disabled)) {
+.library-view :deep(.import-trigger.btn-primary:hover:not(:disabled)) {
   --library-action-indigo: #9987e7;
   --library-action-ice: #a7e0fa;
   background-color: transparent;
 }
 
-.library-view :deep(.import-trigger:focus-visible),
-.library-view :deep(.recent-hero .btn-primary:focus-visible) {
+.library-view :deep(.import-trigger:focus-visible) {
   outline: 2px solid var(--brand);
   outline-offset: 3px;
 }
@@ -850,20 +831,6 @@ onUnmounted(() => {
   min-width: 40px;
 }
 
-.settings-link {
-  font-size: 13.5px;
-  color: var(--text-secondary);
-  text-decoration: none;
-  padding: 7px 12px;
-  border-radius: var(--radius);
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.settings-link:hover {
-  background: var(--surface-2);
-  color: var(--text);
-}
-
 .home-glass {
   --toolbar-accent: #6257bd;
   --toolbar-tint: rgba(98, 87, 189, 0.08);
@@ -907,6 +874,8 @@ onUnmounted(() => {
 }
 
 .home-toolbar {
+  flex: none;
+  flex-wrap: wrap;
   min-height: 58px;
   margin: 16px 40px 0;
   padding: 8px 14px;
@@ -994,25 +963,37 @@ onUnmounted(() => {
 .home-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
-  flex: none;
+  flex-wrap: wrap;
+  gap: 8px;
   padding-left: 12px;
   border-left: 1px solid var(--toolbar-line);
 }
 
-.home-actions .home-create {
+.home-actions :deep(.import-trigger),
+.home-actions .home-create,
+.settings-link {
   min-height: 36px;
   box-sizing: border-box;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  justify-content: center;
+  gap: 6px;
   padding: 0 10px;
+  border-radius: 10px;
   white-space: nowrap;
   color: var(--toolbar-secondary, var(--text-secondary));
   font-size: 13.5px;
 }
 
-.home-actions .home-create:hover:not(:disabled) {
+.settings-link {
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.home-actions :deep(.import-trigger:hover:not(:disabled)),
+.home-actions :deep(.import-menu:has(:popover-open) .import-trigger),
+.home-actions .home-create:hover:not(:disabled),
+.settings-link:hover {
   background: var(--toolbar-tint);
   color: var(--toolbar-accent);
 }
@@ -1022,18 +1003,25 @@ onUnmounted(() => {
   outline-offset: 2px;
 }
 
+@container (max-width: 980px) {
+  .settings-link { width: 36px; padding: 0; }
+  .settings-link span { display: none; }
+}
+
 @container (max-width: 900px) {
-  .home-toolbar { flex-wrap: wrap; }
   .home-search { max-width: none; flex-basis: 100%; }
   .home-toolbar .result-count { order: 1; max-width: none; }
   .home-sort-group { margin-left: 0; }
   .home-actions { margin-left: auto; }
 }
 
+@container (max-width: 720px) {
+  .home-sort-group { flex-wrap: wrap; }
+  .home-actions { padding-left: 0; border-left: 0; }
+}
+
 @media (max-width: 600px) {
   .home-toolbar { margin: 12px 20px 0; }
-  .home-sort-group { flex-wrap: wrap; }
-  .home-actions { margin-left: 0; padding-left: 0; border-left: 0; }
   .home-toolbar .result-count { flex-basis: 100%; }
 }
 

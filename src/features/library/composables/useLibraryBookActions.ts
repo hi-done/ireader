@@ -58,19 +58,19 @@ export function useLibraryBookActions(activeCollectionId: Ref<number | null>, sh
   }
 
   // —— 打开（缺失拦截）——
-  function openBook(bookId: number) {
+  function openBook(bookId: number, source?: 'recent') {
     const book = library.books.find((b) => b.id === bookId)
     if (book?.missing) {
       missingBook.value = book
       return
     }
-    // 携带来源合集：返回时能回到合集视图而非主页
+    // 最近阅读可以打开合集内的书，但返回时仍应回到首页。
+    const query: Record<string, string> = {}
+    if (source === 'recent') query.from = 'recent'
+    else if (activeCollectionId.value != null) query.cid = String(activeCollectionId.value)
     router.push({
       path: `/reader/${bookId}`,
-      query:
-        activeCollectionId.value != null
-          ? { cid: String(activeCollectionId.value) }
-          : {},
+      query,
     })
   }
 
