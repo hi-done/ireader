@@ -1,3 +1,5 @@
+import { useSettingsStore } from '../../settings/stores/settings'
+import { captureComic, comicTurn } from './comicTurn'
 import { ref, watch } from 'vue'
 import type VerticalScrollView from '../components/VerticalScrollView.vue'
 
@@ -26,6 +28,26 @@ export function useEpubNavigation(options: {
 }) {
   const store = useEpubReaderStore()
   const { rootEl, epubAreaEl, isVertical, totalPages, reducedMotion, isVerticalImage, isVerticalText, verticalRef } = options
+  const settings = useSettingsStore()
+
+  function comicRendition() {
+    const effect = settings.settings.pageTurnEffect
+    return store.layout === 'pre-paginated' && (effect === 'flip3d' || effect === 'fold3d')
+      ? store.getRendition() : null
+  }
+
+  async function captureStart(area: HTMLElement) {
+    const rect = area.getBoundingClientRect()
+    const rendition = comicRendition()
+    const frame = rendition && captureComic(rendition, rect)
+    return frame ?? captureRegionToCanvas({ x: rect.left, y: rect.top, width: rect.width, height: rect.height })
+  }
+
+  function turnFrames(area: HTMLElement, from: HTMLCanvasElement) {
+    const rendition = comicRendition()
+    return (rendition && comicTurn(rendition, area.getBoundingClientRect(), from, store.spread === 'none')) ?? { from }
+  }
+
   // —— 翻页动画编排：截图冻结帧遮盖 epub.js 重建过程 + 复用 pageCurl 卷曲层 ——
   // 净位移队列：输入只累加 pendingDelta，由单一消费者串行执行，连翻合并为一次到位
   let pendingDelta = 0
@@ -251,13 +273,7 @@ export function useEpubNavigation(options: {
     if (!area || !root || reducedMotion) return false
     burstStartIndex = startIndex
     burstStartCfi = store.current?.cfi ?? null
-    const rect = area.getBoundingClientRect()
-    const shot = captureRegionToCanvas({
-      x: rect.left,
-      y: rect.top,
-      width: rect.width,
-      height: rect.height,
-    }).catch(() => null)
+    const shot = captureStart(area).catch(() => null)
     // 超时即放弃遮罩（宁可这一次不播动画，也不让画面先闪目标页）
     let timer: ReturnType<typeof setTimeout> | null = null
     const timeout = new Promise<null>((resolve) => {
@@ -343,7 +359,7 @@ export function useEpubNavigation(options: {
     // 补播卷曲归单例管理：期间的新输入会揭除它并让队列继续消费
     const handle = playTurnCurl({
       singlePage: store.spread === 'none',
-      container: root, target: area, from, fromRight, zIndex: 1,
+      container: root, target: area, ...turnFrames(area, from), fromRight, zIndex: 1,
     })
     // 卷曲首帧已画出起点全幅 → 双 rAF 后揭罩（无缝）；带画布身份校验，绝不揭后续新会话的遮罩
     void doubleRaf().then(() => removeTurnCover('burst', from))
@@ -429,15 +445,7 @@ export function useEpubNavigation(options: {
         return
       }
       // 截图区域取 .epub-area 当前 bbox；重试时重新取，避免尺寸变化后沿用旧矩形
-      const shot = () => {
-        const rect = area.getBoundingClientRect()
-        return captureRegionToCanvas({
-          x: rect.left,
-          y: rect.top,
-          width: rect.width,
-          height: rect.height,
-        })
-      }
+      const shot = () => captureStart(area)
       try {
         from = await shot()
       } catch {
@@ -490,7 +498,7 @@ export function useEpubNavigation(options: {
         return
       }
 
-      // 4. 等新视图稳定（多数情况在等 relocated 期间已就绪）后播卷曲；省略 to：透出实时新视图
+      // 4. 等新视图稳定（多数情况在等 relocated 期间已就绪）后播放翻页动画
       await settled
       if (token !== openSeq) return
       // 播前再查：期间的新输入 / 正在拖动 / 超预算 → 不播迟到动画（页面已上屏，直接揭除）
@@ -514,7 +522,7 @@ export function useEpubNavigation(options: {
         singlePage: store.spread === 'none',
         container: root,
         target: area,
-        from,
+        ...turnFrames(area, from),
         fromRight,
         duration: SINGLE_TURN_DURATION_MS,
         zIndex: 1, // 低于控制栏 z2：卷曲期间工具栏保持叠在动画之上，不再遮挡
@@ -586,13 +594,7 @@ export function useEpubNavigation(options: {
       navIndex = store.current?.index ?? slideStartIndex
       const area = epubAreaEl.value
       if (area && !reducedMotion) {
-        const rect = area.getBoundingClientRect()
-        slideFromPromise = captureRegionToCanvas({
-          x: rect.left,
-          y: rect.top,
-          width: rect.width,
-          height: rect.height,
-        }).catch(() => null)
+        slideFromPromise = captureStart(area).catch(() => null)
       }
     }
     // 拖动过程密集触发 input：节流跳页，队列串行执行且强制瞬切，避免整页重渲染任务积压而“没反应”
@@ -664,7 +666,7 @@ export function useEpubNavigation(options: {
     // zIndex 1 同主翻页：低于控制栏 z2，底栏保持叠在动画之上
     await playTurnCurl({
       singlePage: store.spread === 'none',
-      container: root, target: area, from, fromRight, zIndex: 1,
+      container: root, target: area, ...turnFrames(area, from), fromRight, zIndex: 1,
     }).done
   }
 

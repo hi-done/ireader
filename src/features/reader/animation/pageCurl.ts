@@ -5,6 +5,8 @@ export interface PageCurlOptions {
   container: HTMLElement
   /** 被动画覆盖的内容区域（翻页发生在它的 bbox 内） */
   target: HTMLElement
+  /** 漫画按实际纸面翻动，排除阅读区黑边。 */
+  targetRect?: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>
   /** 旧页组合成快照（物理像素 = CSS × dpr，且带有 style.width/height） */
   from: HTMLCanvasElement
   /** 新页组合成快照；省略/null 时不绘底图——覆盖层透明区直接透出下方实时内容（EPUB 冻结帧方案） */
@@ -37,7 +39,7 @@ export function playCanvasTurn(
   const dpr = window.devicePixelRatio || 1
 
   const containerRect = container.getBoundingClientRect()
-  const targetRect = target.getBoundingClientRect()
+  const targetRect = opts.targetRect ?? target.getBoundingClientRect()
   const w = targetRect.width
   const h = targetRect.height
   if (w <= 0 || h <= 0) {

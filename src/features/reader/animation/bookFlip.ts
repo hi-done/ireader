@@ -40,7 +40,7 @@ export function flipAngles(fromRight: boolean, progress: number, singlePage: boo
 export function playBookFlip(options: BookFlipOptions): PageCurlHandle {
   const { container, target, from, to, fromRight, singlePage, duration = 450, zIndex = 5, onDone } = options
   const root = container.getBoundingClientRect()
-  const rect = target.getBoundingClientRect()
+  const rect = options.targetRect ?? target.getBoundingClientRect()
   const overlay = document.createElement('div')
   overlay.setAttribute('aria-hidden', 'true')
   Object.assign(overlay.style, {
