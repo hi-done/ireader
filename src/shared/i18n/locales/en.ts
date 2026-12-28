@@ -109,6 +109,8 @@ export const en = {
   'library.import': 'Import',
   'library.importFiles': 'Import files',
   'library.importFolder': 'Import folder',
+  'library.view.cards': 'Card view',
+  'library.view.shelf': 'Magazine rack',
   'library.search.placeholder': 'Search titles…',
   'library.sort.label': 'Sort by',
   'library.sort.recent': 'Recently read',

@@ -1,6 +1,8 @@
 <template>
-  <div ref="cardEl" class="book-card tilt-card" @click="$emit('open', book.id)">
-    <div class="cover">
+  <div ref="cardEl" :class="shelf ? 'shelf-item' : 'book-card tilt-card'" @click="$emit('open', book.id)">
+    <MagazineCover v-if="shelf" :title="book.title" :cover="book.coverUrl" :progress="progressPercent" :missing="book.missing"
+      @show-tip="openTitleTip" @hide-tip="closeTip" />
+    <div v-else class="cover">
       <img v-if="book.coverUrl" :src="book.coverUrl" :alt="book.title" />
       <div v-else class="cover-placeholder">
         <!-- 无封面占位：折角书页轮廓（SF Symbols doc 风），比纯文字更精致 -->
@@ -69,7 +71,7 @@
     </div>
     <!-- 书名行：hover 触发上方提示框（书名 + 阅读进度两行）；
          .title 的 overflow:hidden 只影响自身，浮层由 CardTip 渲染到 body -->
-    <div class="card-title-row" @pointerenter="openTitleTip" @pointerleave="closeTip">
+    <div v-if="!shelf" class="card-title-row" @pointerenter="openTitleTip" @pointerleave="closeTip">
       <div class="title">{{ book.title }}</div>
     </div>
     <div class="card-actions">
@@ -179,9 +181,10 @@ import { t } from '../../../shared/i18n/index';
 import { attachCardTilt, type CardTiltHandle } from '../../../shared/ui/cardTilt';
 import { progressPercentOf } from '../../reader/model/bookProgress';
 import type { TipAlign, TipPlacement } from '../../../shared/ui/cardTip';
+import MagazineCover from './MagazineCover.vue'
 import CardTip from '../../../shared/ui/CardTip.vue';
 
-const props = defineProps<{ book: Book; /** 合集视图内 × 的语义变为移出合集 */ removeLabel?: string }>()
+const props = defineProps<{ shelf?: boolean; book: Book; /** 合集视图内 × 的语义变为移出合集 */ removeLabel?: string }>()
 defineEmits<{ open: [bookId: number]; remove: [bookId: number]; rename: [bookId: number]; move: [bookId: number] }>()
 
 /** 操作按钮文案：aria-label（读屏）与提示框文本共用，避免两处漂移；均在模板渲染时读取语言 */
@@ -230,8 +233,8 @@ function openActionTip(event: PointerEvent | FocusEvent, text: string, align: Ti
 }
 
 /** 书名提示：向上展开，宽度锁定为书名行宽；有进度时补第二行 */
-function openTitleTip(event: PointerEvent) {
-  if (event.pointerType === 'touch') return
+function openTitleTip(event: PointerEvent | FocusEvent) {
+  if ('pointerType' in event && event.pointerType === 'touch') return
   const el = event.currentTarget as HTMLElement
   openTip(el, {
     text: props.book.title,
@@ -247,7 +250,7 @@ const cardEl = ref<HTMLElement | null>(null)
 let tilt: CardTiltHandle | null = null
 
 onMounted(() => {
-  if (cardEl.value) tilt = attachCardTilt(cardEl.value)
+  if (!props.shelf && cardEl.value) tilt = attachCardTilt(cardEl.value)
 })
 
 onBeforeUnmount(() => {
@@ -386,6 +389,8 @@ onBeforeUnmount(() => {
   gap: 6px;
 }
 
+.shelf-item .card-actions { right: max(18px, 50% - 102px); top: 6px; }
+
 .action-btn {
   /* 覆盖全局 button 的尺寸 / 边框 / 底色，视觉尺寸 26px 含 1px 描边 */
   box-sizing: border-box;
@@ -420,8 +425,7 @@ onBeforeUnmount(() => {
 }
 
 /* hover 或键盘聚焦到按钮时显示（display 常驻才能保留焦点可达性） */
-.book-card:hover .action-btn,
-.book-card:focus-within .action-btn {
+:is(.book-card, .shelf-item):is(:hover, :focus-within) .action-btn {
   opacity: 1;
   transform: none;
   pointer-events: auto;

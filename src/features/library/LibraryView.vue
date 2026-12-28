@@ -73,6 +73,17 @@
       </div>
       <span v-if="library.keyword" class="result-count">{{ resultSummary }}</span>
       <div class="toolbar-group home-sort-group">
+        <div class="view-switch">
+          <button v-for="mode in ['cards', 'shelf'] as const" :key="mode"
+            :aria-label="t(`library.view.${mode}`)" :title="t(`library.view.${mode}`)"
+            :aria-pressed="library.shelfMode === (mode === 'shelf')"
+            @click="library.shelfMode = mode === 'shelf'">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+              <path v-if="mode === 'cards'" d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/>
+              <path v-else d="M2 4h4v15H2z M9 4h4v15H9z M15 5l4-1 3 14-4 1z M2 15h4 M9 15h4"/>
+            </svg>
+          </button>
+        </div>
         <SelectMenu
           v-model="library.sortBy"
           class="sort-select"
@@ -146,22 +157,24 @@
     </div>
 
     <template v-else>
-      <div class="home-content">
+      <div class="home-content" :key="library.activeSpaceId ?? 'all'" :class="{ 'shelf-scroll': library.shelfMode }">
         <!-- 主页：合集卡片始终排在图书卡片之前，两类各自走当前排序偏好 -->
         <section
           v-if="ungroupedBooks.length || library.sortedCollections.length"
-          :key="library.activeSpaceId ?? 'all'"
-          class="book-grid"
+          :key="library.shelfMode ? 'shelf' : 'cards'"
+          class="book-grid" :class="{ 'shelf-grid': library.shelfMode }"
         >
           <CollectionCard
             v-for="c in library.sortedCollections"
             :key="'c' + c.id"
             :collection="c"
+            :shelf="library.shelfMode"
             :books="booksInCollection(c.id)"
             @open="openCollection"
           />
           <BookCard
             v-for="book in ungroupedBooks"
+            :shelf="library.shelfMode"
             :key="book.id"
             :book="book"
             @open="openBook"
@@ -462,7 +475,7 @@ onUnmounted(() => {
 }
 
 .library-shell.spaces-open { grid-template-columns: var(--sidebar-width) minmax(0, 1fr); }
-.library-shell:not(.spaces-open) { transition: none; }
+.library-shell:not(.spaces-open):not(:has(.shelf-scroll)) { transition: none; }
 :global(.platform-mac .library-shell) { --library-top-inset: 36px; }
 .library-view {
   display: flex;
@@ -470,6 +483,7 @@ onUnmounted(() => {
   min-width: 0;
   min-height: 0;
   container-type: inline-size;
+  --caption-space: 58px;
 }
 .sidebar-slot {
   display: flex;
@@ -535,7 +549,7 @@ onUnmounted(() => {
   flex-direction: column;
 }
 
-/* 本地字体仅含各语言 library.title 用字，改标题时需同步更新字体子集。 */
+/* 最近阅读书名固定使用完整龙藏体，英、日文字体仅需覆盖对应的空间按钮文案。 */
 @font-face {
   font-family: 'Long Cang';
   src: url('/fonts/longcang.ttf') format('truetype');
@@ -556,11 +570,12 @@ onUnmounted(() => {
 
 .home-head h1 {
   margin: 0;
+  font-family: var(--library-title-font);
   font-size: 32px;
   font-weight: 400;
 }
 
-.home-head h1:lang(zh) { font-family: 'Long Cang', cursive; }
+.library-view { --library-title-font: 'Long Cang', cursive; }
 .home-head h1:lang(en) { font-family: 'Allison', cursive; }
 .home-head h1:lang(ja) { font-family: 'New Tegomin', serif; }
 
@@ -855,6 +870,7 @@ onUnmounted(() => {
   --home-dark-accent: #d2c8ff;
   --home-dark-secondary: #b8b7ca;
   --home-dark-hover: #35314b;
+  --shelf-glass: linear-gradient(#454458ab, #626076b8 42%, #9592a9cc 48%, #393849e6 58%, #272636eb 90%, #555366);
 }
 
 :global(:root[data-theme='dark'] .home-glass) {
@@ -907,6 +923,7 @@ onUnmounted(() => {
 }
 
 .home-search svg,
+.view-switch svg,
 .home-actions svg { width: 17px; height: 17px; flex: none; }
 
 .home-search .search-input {
@@ -1061,6 +1078,83 @@ onUnmounted(() => {
      改为 start 让行轨道只占内容高度，从顶部紧密排列 */
   align-content: start;
 }
+
+.view-switch {
+  display: flex;
+  padding: 2px;
+  background: var(--toolbar-control);
+  border: 1px solid var(--toolbar-line);
+  border-radius: 11px;
+}
+
+.view-switch button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  color: var(--toolbar-secondary, var(--text-secondary));
+  background: transparent;
+}
+
+.view-switch button:hover { background: var(--toolbar-tint); }
+.view-switch button[aria-pressed="true"] {
+  color: var(--home-dark-accent, var(--brand));
+  background: var(--toolbar-selected, var(--surface));
+  box-shadow: 0 1px 4px #0002, inset 0 0 0 1px var(--toolbar-selected-line, transparent);
+}
+
+.shelf-scroll {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.book-grid.shelf-grid {
+  /* 仅窗口缩放时重新分列，侧栏动画只改变每个书位的实际宽度。 */
+  --shelf-margin: 28px;
+  --shelf-width: calc(100vw - 2 * var(--shelf-margin));
+  --shelf-columns: max(1, round(down, var(--shelf-width) / 200px, 1));
+  --shelf-slot: calc(var(--shelf-width) / var(--shelf-columns));
+  flex: none;
+  overflow: clip;
+  margin-inline: var(--shelf-margin);
+  grid-template-columns: repeat(var(--shelf-columns), minmax(0, 1fr));
+  gap: 34px 0;
+  padding: 32px 0;
+}
+
+/* 每个书位铺一段等高玻璃，末项延至滚动容器边缘，空位也有承托。 */
+.shelf-grid > :deep(.shelf-item) {
+  position: relative;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.shelf-grid > :deep(.shelf-item::before) {
+  content: '';
+  position: absolute;
+  bottom: calc(var(--caption-space) - 8px);
+  inset-inline: 0;
+  height: 12px;
+  border-block: 1px solid color-mix(in srgb, var(--border), transparent 30%);
+  background: var(--shelf-glass, linear-gradient(#ffffff45, #ffffffb0 42%, #ffffffde 48%, #a3abb84d 58%, #78839340 90%, #fff9));
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.shelf-grid > :deep(.shelf-item:last-child::before) { right: -100vw; }
+
+.shelf-grid > :deep(.shelf-item::after) {
+  content: '';
+  position: absolute;
+  inset: auto 0 calc(var(--caption-space) - 29px);
+  height: 21px;
+  background: linear-gradient(light-dark(#14253d24, #0009), transparent);
+  pointer-events: none;
+}
+.shelf-grid > :deep(.shelf-item:last-child::after) { right: -100vw; }
 
 .cover-progress {
   padding: 8px 40px;

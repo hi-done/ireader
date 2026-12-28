@@ -203,6 +203,8 @@ function onImageError(event: Event) {
 .hero-content h2 {
   min-width: 0;
   margin: 0;
+  font-family: var(--library-title-font);
+  font-weight: 400;
   font-size: clamp(21px, 3vw, 32px);
   line-height: 1.2;
 }

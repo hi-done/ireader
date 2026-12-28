@@ -1,7 +1,10 @@
 <template>
-  <div ref="cardEl" class="collection-card tilt-card" @click="$emit('open', collection.id)">
+  <div ref="cardEl" :class="shelf ? 'shelf-item' : 'collection-card tilt-card'" @click="$emit('open', collection.id)">
     <!-- 封面铺满整卡：书名与数量叠在封面之上，卡壳只留 1px 描边与圆角 -->
-    <div class="cover">
+    <MagazineCover v-if="shelf" :title="collection.title" :cover="coverImg" :count="bookCount"
+      :back-books="previewBooks.slice(1)"
+      @show-tip="openTitleTip" @hide-tip="closeTip" />
+    <div v-else class="cover">
       <!-- 视差外套：inset:-18px 预放大，媒体层最大偏移 ≈17px 不露底 -->
       <div class="cover-media" :class="{ 'is-placeholder': !coverImg }">
         <img v-if="coverImg" :src="coverImg" :alt="collection.title" />
@@ -35,7 +38,7 @@
     </div>
     <!-- 书名行：在流内占位决定卡高（与书卡同名行等高），相对定位压到封面底部；
          hover 触发提示框，浮层由 CardTip 渲染到 body -->
-    <div class="card-title-row" @pointerenter="openTitleTip" @pointerleave="closeTip">
+    <div v-if="!shelf" class="card-title-row" @pointerenter="openTitleTip" @pointerleave="closeTip">
       <div class="title">{{ collection.title }}</div>
     </div>
     <CardTip
@@ -84,28 +87,28 @@ import type { Book, Collection } from '../../../../shared/types';
 import { appLocale, t, tp } from '../../../shared/i18n/index';
 import { compareTitles } from '../services/libraryList';
 import { attachCardTilt, type CardTiltHandle } from '../../../shared/ui/cardTilt';
+import MagazineCover from './MagazineCover.vue'
 import CardTip from '../../../shared/ui/CardTip.vue';
 
-const props = defineProps<{ collection: Collection; books: Book[] }>()
+const props = defineProps<{ shelf?: boolean; collection: Collection; books: Book[] }>()
 defineEmits<{ open: [collectionId: number] }>()
 
-// 封面 = 集内漫画按当前界面语言的名称升序排序的第一本；合集本身无阅读进度
-const coverBook = computed(
-  () =>
-    [...props.books].sort((a, b) => compareTitles(a.title, b.title, appLocale.value))[0] ?? null
+// 与合集详情保持相同顺序，首册作主封面，杂志架再展示后两册。
+const previewBooks = computed(() =>
+  [...props.books].sort((a, b) => compareTitles(a.title, b.title, appLocale.value)).slice(0, 3)
 )
 const bookCount = computed(() => props.books.length)
 
 /** 封面图地址：媒体层是否参与视差与 img 是否存在共用此判据，避免两处漂移 */
-const coverImg = computed(() => coverBook.value?.coverUrl ?? null)
+const coverImg = computed(() => previewBooks.value[0]?.coverUrl ?? null)
 
 // —— 书名提示：浮层 Teleport 到 body，避开卡片 3D 倾斜造成的文字重采样 ——
 const tipAnchor = ref<HTMLElement | null>(null)
 const tipText = ref('')
 const tipMaxWidth = ref<number | undefined>()
 
-function openTitleTip(event: PointerEvent) {
-  if (event.pointerType === 'touch') return
+function openTitleTip(event: PointerEvent | FocusEvent) {
+  if ('pointerType' in event && event.pointerType === 'touch') return
   const el = event.currentTarget as HTMLElement
   tipAnchor.value = el
   tipText.value = props.collection.title
@@ -122,7 +125,7 @@ let tilt: CardTiltHandle | null = null
 
 onMounted(() => {
   // 倾角 10°（demo 是 15°，实机验收后下调：13px 书名在 15° 重采样下偏虚）；书卡仍用默认 6°
-  if (cardEl.value) tilt = attachCardTilt(cardEl.value, { maxDeg: 10 })
+  if (!props.shelf && cardEl.value) tilt = attachCardTilt(cardEl.value, { maxDeg: 10 })
 })
 
 onBeforeUnmount(() => {

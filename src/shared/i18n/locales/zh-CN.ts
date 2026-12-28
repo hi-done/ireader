@@ -105,6 +105,8 @@ export const zhCN = {
   'library.import': '导入',
   'library.importFiles': '导入文件',
   'library.importFolder': '导入文件夹',
+  'library.view.cards': '卡片视图',
+  'library.view.shelf': '杂志架',
   'library.search.placeholder': '搜索书名…',
   'library.sort.label': '排序方式',
   'library.sort.recent': '最近阅读',

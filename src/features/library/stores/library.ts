@@ -43,6 +43,8 @@ export const useLibraryStore = defineStore('library', () => {
   const collections = ref<Collection[]>([])
   const spaces = ref<Space[]>([])
   const activeSpaceId = ref<number | null>(loadActiveSpaceId())
+  // 会话内保留展示方式，阅读返回时仍停留在原视图。
+  const shelfMode = ref(false)
   const keyword = ref('')
   let refreshSequence = 0
   let pendingForeground = 0
@@ -221,6 +223,7 @@ export const useLibraryStore = defineStore('library', () => {
     renameSpace,
     removeSpace,
     assignSpaces,
+    shelfMode,
     keyword,
     sortBy,
     sortOrder,

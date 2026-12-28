@@ -109,6 +109,8 @@ export const ja = {
   'library.import': 'インポート',
   'library.importFiles': 'ファイルをインポート',
   'library.importFolder': 'フォルダをインポート',
+  'library.view.cards': 'カード表示',
+  'library.view.shelf': '雑誌ラック',
   'library.search.placeholder': 'タイトルを検索…',
   'library.sort.label': '並び替え',
   'library.sort.recent': '最近読んだ順',
