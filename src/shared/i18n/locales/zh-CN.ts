@@ -4,7 +4,6 @@
 export const zhCN = {
   'space.title': '空间',
   'space.all': '全部文件',
-  'space.collapse': '收起',
   'space.manage': '空间管理',
   'space.mangaRemoval': '漫画删除',
   'space.add': '新增空间',

@@ -66,13 +66,13 @@ button.magazine,
 button.magazine:hover:not(:disabled) {
   /* 以收起侧栏时的书位为基准，封面、留白与叠册间距同步缩放。 */
   --scale: calc(100cqw / var(--shelf-slot));
-  --height: calc(min(320px, (var(--shelf-slot) - 28px) * 1.45) * var(--scale));
+  --height: var(--shelf-height, calc(min(320px, (var(--shelf-slot) - 28px) * 1.45) * var(--scale)));
   display: flex;
   flex-direction: column;
   align-items: center;
   width: 100%;
   height: calc(var(--height) + var(--caption-space));
-  padding: 0 calc(14px * var(--scale));
+  padding: 0 var(--shelf-inset, calc(14px * var(--scale)));
   background: transparent;
   border: 0;
   transform: none;

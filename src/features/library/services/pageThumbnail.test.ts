@@ -9,7 +9,7 @@
 // 对应设计文档 specs/20261105-合集继续阅读栏3D硬皮书设计方案.md §4.1 / §8.1
 import { describe,expect,it } from 'vitest';
 import type { Direction,RowOrder } from '../../../../shared/types';
-import { resolveCurrentPageThumb,resolvePageThumb,type PageThumbBook } from './pageThumbnail';
+import { resolveCurrentPageThumb,resolvePageThumb,resolvePreviousThumbs,type PageThumbBook } from './pageThumbnail';
 
 it('单页背景取保存的页组首页，越界时使用末页', () => {
   expect(resolveCurrentPageThumb(book('cbz', { page: 12, direction: 'rtl' })))
@@ -123,5 +123,29 @@ describe('resolvePageThumb（取图口径）', () => {
       next: { kind: 'image', url: 'ireader://cbz/7/2' },
       order: 'ltr',
     })
+  })
+})
+
+describe('展开时的前页预览', () => {
+  it.each(['ltr', 'rtl'] as const)('%s 按阅读顺序回顾前两页，保留双页方向', (direction) => {
+    const current = book('pdf', { page: 12, direction })
+    const pdf = (page: number) => ({ kind: 'pdf', bookId: 7, page })
+    expect(resolvePreviousThumbs(current)).toEqual([pdf(10), pdf(11)])
+    expect(resolvePageThumb(current)).toEqual({ current: pdf(12), next: pdf(13), order: direction })
+  })
+
+  it('未读与第一页不请求前页，第二页只取第一页', () => {
+    expect(resolvePreviousThumbs(book('cbz', null))).toEqual([null, null])
+    expect(resolvePreviousThumbs(book('cbz', { page: 1, direction: 'rtl' }))).toEqual([null, null])
+    expect(resolvePreviousThumbs(book('cbz', { page: 2, direction: 'ltr' }))).toEqual([
+      null, { kind: 'image', url: 'ireader://cbz/7/1' },
+    ])
+  })
+
+  it('越界进度按末页回溯，纵向行序不反转前页', () => {
+    expect(resolvePreviousThumbs(book('epub', { page: 90, direction: 'ttb', rowOrder: 'rtl' }))).toEqual([
+      { kind: 'image', url: 'ireader://epubpage/7/58' },
+      { kind: 'image', url: 'ireader://epubpage/7/59' },
+    ])
   })
 })

@@ -1,10 +1,10 @@
 <template>
-  <div class="library-shell" :class="{ 'spaces-open': spacesVisible }">
+  <div class="library-shell" :class="{ 'spaces-open': spacesVisible }" @click.capture="onLibraryClick">
     <div class="sidebar-slot" :inert="!spacesVisible">
       <SpaceSidebar
         class="home-glass"
         :spaces="library.spaces" :active-id="library.activeSpaceId"
-        @close="closeSpaces" @select="library.activeSpaceId = $event"
+        @select="library.activeSpaceId = $event"
       />
     </div>
     <div class="library-view">
@@ -12,7 +12,7 @@
       <div class="home-heading">
         <h1>
           <button
-            ref="spaceTrigger" class="space-trigger" type="button" :aria-expanded="spacesVisible"
+            class="space-trigger" type="button" :aria-expanded="spacesVisible"
             aria-controls="library-spaces" @click="spacesOpen = !spacesOpen"
           >
             {{ t('library.title') }}
@@ -33,10 +33,11 @@
         <span class="collection-meta">{{ tp('common.bookCount', collectionBooks.length) }}</span>
       </div>
       <div class="collection-head-actions">
-        <ImportMenu show-from-home @files="onImportFiles" @folder="onImportFolder" @from-home="addFromHome = true" />
+        <LibraryViewSwitch v-model="library.shelfMode" />
+        <ImportMenu ghost show-from-home @files="onImportFiles" @folder="onImportFolder" @from-home="addFromHome = true" />
         <div ref="collectionActions" class="collection-actions" @focusout="onCollectionActionsFocusOut"
           @keydown.esc="onCollectionActionsEscape">
-          <button ref="collectionActionsTrigger" type="button" class="collection-more"
+          <button ref="collectionActionsTrigger" type="button" class="ghost collection-more"
             :aria-label="t('library.collection.more')"
             :aria-expanded="collectionActionsOpen"
             :aria-controls="collectionActionsOpen ? 'collection-actions-popup' : undefined"
@@ -73,17 +74,7 @@
       </div>
       <span v-if="library.keyword" class="result-count">{{ resultSummary }}</span>
       <div class="toolbar-group home-sort-group">
-        <div class="view-switch">
-          <button v-for="mode in ['cards', 'shelf'] as const" :key="mode"
-            :aria-label="t(`library.view.${mode}`)" :title="t(`library.view.${mode}`)"
-            :aria-pressed="library.shelfMode === (mode === 'shelf')"
-            @click="library.shelfMode = mode === 'shelf'">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
-              <path v-if="mode === 'cards'" d="M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z"/>
-              <path v-else d="M2 4h4v15H2z M9 4h4v15H9z M15 5l4-1 3 14-4 1z M2 15h4 M9 15h4"/>
-            </svg>
-          </button>
-        </div>
+        <LibraryViewSwitch v-model="library.shelfMode" />
         <SelectMenu
           v-model="library.sortBy"
           class="sort-select"
@@ -113,12 +104,14 @@
 
     <!-- 合集视图：左侧集内书（名称升序，× = 移出合集）+ 右侧“继续阅读”栏 -->
     <div v-else-if="activeCollection" class="collection-body">
-      <div class="collection-main">
-        <section class="book-grid">
+      <div class="collection-main" :class="{ 'shelf-scroll': library.shelfMode }">
+        <section :key="library.shelfMode ? 'shelf' : 'cards'"
+          class="book-grid" :class="{ 'shelf-grid': library.shelfMode }">
           <BookCard
             v-for="book in collectionBooks"
             :key="book.id"
             :book="book"
+            :shelf="library.shelfMode"
             :remove-label="t('library.collection.removeLabel')"
             @open="openBook"
             @remove="removeFromCollection"
@@ -286,6 +279,7 @@ import { useLibraryStore } from './stores/library';
 import { coverQueueState, enqueueCovers } from './services/coverQueue';
 import type { SelectOption } from '../../shared/ui/selectMenu';
 import SelectMenu from '../../shared/ui/SelectMenu.vue';
+import LibraryViewSwitch from './components/LibraryViewSwitch.vue'
 import ImportMenu from './components/ImportMenu.vue'
 import SpaceSidebar from './components/SpaceSidebar.vue'
 import RecentReadingHero from './components/RecentReadingHero.vue'
@@ -356,11 +350,11 @@ const activeCollection = computed(
 const spacesOpen = ref(false)
 const spacesVisible = computed(() => spacesOpen.value && !activeCollection.value)
 const activeSpaceTitle = computed(() => library.spaces.find((space) => space.id === library.activeSpaceId)?.title)
-const spaceTrigger = ref<HTMLButtonElement | null>(null)
 
-function closeSpaces() {
-  spacesOpen.value = false
-  spaceTrigger.value?.focus()
+// 等点击落到目标后再收起，避免按下时布局移动导致书卡或工具栏按钮漏点。
+function onLibraryClick(event: MouseEvent) {
+  if (!spacesVisible.value || !(event.target instanceof Element)) return
+  if (!event.target.closest('#library-spaces, .space-trigger')) spacesOpen.value = false
 }
 
 /** 主页网格中的书：仅未分组，走用户排序偏好（filteredBooks 已排序） */
@@ -608,6 +602,7 @@ onUnmounted(() => {
   background-color: transparent;
 }
 
+.collection-more:focus-visible,
 .library-view :deep(.import-trigger:focus-visible) {
   outline: 2px solid var(--brand);
   outline-offset: 3px;
@@ -767,7 +762,6 @@ onUnmounted(() => {
   .collection-head { padding-inline: 20px; }
   .collection-head-info { flex: 1 1 0; gap: 8px; }
   .collection-head-actions { flex: 0 1 auto; gap: 4px; }
-  .collection-head-actions > button, .collection-head-actions :deep(.import-trigger) { padding-inline: 8px; }
 }
 
 .collection-actions {
@@ -846,11 +840,15 @@ onUnmounted(() => {
   min-width: 40px;
 }
 
+.collection-head-actions,
 .home-glass {
   --toolbar-accent: #6257bd;
   --toolbar-tint: rgba(98, 87, 189, 0.08);
   --toolbar-line: rgba(111, 113, 178, 0.2);
   --toolbar-control: rgba(255, 255, 255, 0.38);
+}
+
+.home-glass {
   box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, 0.68);
   border-radius: 20px;
@@ -873,7 +871,7 @@ onUnmounted(() => {
   --shelf-glass: linear-gradient(#454458ab, #626076b8 42%, #9592a9cc 48%, #393849e6 58%, #272636eb 90%, #555366);
 }
 
-:global(:root[data-theme='dark'] .home-glass) {
+:global(:root[data-theme='dark'] :is(.home-glass, .collection-head-actions)) {
   --toolbar-accent: var(--home-dark-accent);
   --toolbar-tint: var(--home-dark-hover);
   --toolbar-line: #535168;
@@ -881,6 +879,9 @@ onUnmounted(() => {
   --toolbar-secondary: var(--home-dark-secondary);
   --toolbar-selected: #42395e;
   --toolbar-selected-line: #796ba4;
+}
+
+:global(:root[data-theme='dark'] .home-glass) {
   border-color: #494859;
   background: linear-gradient(135deg, rgb(32 30 45 / 94%), rgb(25 26 36 / 94%));
   backdrop-filter: blur(10px) saturate(115%);
@@ -923,7 +924,6 @@ onUnmounted(() => {
 }
 
 .home-search svg,
-.view-switch svg,
 .home-actions svg { width: 17px; height: 17px; flex: none; }
 
 .home-search .search-input {
@@ -986,7 +986,8 @@ onUnmounted(() => {
   border-left: 1px solid var(--toolbar-line);
 }
 
-.home-actions :deep(.import-trigger),
+:is(.home-actions, .collection-head-actions) :deep(.import-trigger),
+.collection-head-actions .collection-more,
 .home-actions .home-create,
 .settings-link {
   min-height: 36px;
@@ -1007,8 +1008,10 @@ onUnmounted(() => {
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.home-actions :deep(.import-trigger:hover:not(:disabled)),
-.home-actions :deep(.import-menu:has(:popover-open) .import-trigger),
+:is(.home-actions, .collection-head-actions) :deep(.import-trigger:hover:not(:disabled)),
+:is(.home-actions, .collection-head-actions) :deep(.import-menu:has(:popover-open) .import-trigger),
+.collection-head-actions .collection-more:hover:not(:disabled),
+.collection-head-actions .collection-more[aria-expanded="true"],
 .home-actions .home-create:hover:not(:disabled),
 .settings-link:hover {
   background: var(--toolbar-tint);
@@ -1079,33 +1082,6 @@ onUnmounted(() => {
   align-content: start;
 }
 
-.view-switch {
-  display: flex;
-  padding: 2px;
-  background: var(--toolbar-control);
-  border: 1px solid var(--toolbar-line);
-  border-radius: 11px;
-}
-
-.view-switch button {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 30px;
-  padding: 0;
-  border: none;
-  border-radius: 8px;
-  color: var(--toolbar-secondary, var(--text-secondary));
-  background: transparent;
-}
-
-.view-switch button:hover { background: var(--toolbar-tint); }
-.view-switch button[aria-pressed="true"] {
-  color: var(--home-dark-accent, var(--brand));
-  background: var(--toolbar-selected, var(--surface));
-  box-shadow: 0 1px 4px #0002, inset 0 0 0 1px var(--toolbar-selected-line, transparent);
-}
-
 .shelf-scroll {
   overflow-y: auto;
   scrollbar-gutter: stable;
@@ -1123,6 +1099,16 @@ onUnmounted(() => {
   grid-template-columns: repeat(var(--shelf-columns), minmax(0, 1fr));
   gap: 34px 0;
   padding: 32px 0;
+}
+
+/* 将卡片的 20px 列间距均摊到书位两侧，保持相同列数和中心线，玻璃架仍连续。 */
+.collection-main .shelf-grid {
+  --shelf-margin: 30px;
+  --shelf-slot: 100cqw;
+  /* 每侧包含半个列间距、卡片内边距和边框，按卡片封面的 3:4 比例限高。 */
+  --shelf-inset: 19px;
+  --shelf-height: calc((100cqw - 2 * var(--shelf-inset)) * 4 / 3);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr));
 }
 
 /* 每个书位铺一段等高玻璃，末项延至滚动容器边缘，空位也有承托。 */

@@ -89,6 +89,15 @@ export function resolvePageThumb(
   return { current, next, order: pageOrderOf(book, defaultDirection) }
 }
 
+/**
+ * 按翻开时的时间顺序取前两页。阅读方向只改变书脊位置，不改变页码顺序。
+ * @param book 当前预览的书
+ */
+export function resolvePreviousThumbs(book: PageThumbBook): [PageThumb | null, PageThumb | null] {
+  const page = thumbPageOf(book)
+  return [page > 2 ? thumbOf(book, page - 2) : null, page > 1 ? thumbOf(book, page - 1) : null]
+}
+
 /** 首页只获取保存阅读位置对应的单页。 */
 export function resolveCurrentPageThumb(book: PageThumbBook): PageThumb {
   return thumbOf(book, thumbPageOf(book)) ?? { kind: 'cover', url: book.coverUrl }

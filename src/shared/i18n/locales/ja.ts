@@ -8,7 +8,6 @@ import type { MessageKey } from './zh-CN';
 export const ja = {
   'space.title': 'スペース',
   'space.all': 'すべてのファイル',
-  'space.collapse': '閉じる',
   'space.manage': 'スペース管理',
   'space.mangaRemoval': '漫画の削除',
   'space.add': 'スペースを追加',

@@ -6,6 +6,7 @@ import { ipc } from '../../../shared/ipc/ipc';
 import { filterCollectionsByKeyword,filterLibraryBySpace,sortBooks,sortCollections } from '../services/libraryList';
 
 const SORT_PREF_KEY = 'ireader.sort'
+const VIEW_MODE_KEY = 'ireader.libraryViewMode'
 const ACTIVE_SPACE_KEY = 'ireader.activeSpaceId'
 const SORT_BY_VALUES: SortBy[] = ['lastOpenedAt', 'addedAt', 'title']
 
@@ -28,6 +29,14 @@ function loadSortPref(): { sortBy: SortBy; sortOrder: SortOrder } {
   return { sortBy: 'lastOpenedAt', sortOrder: 'desc' }
 }
 
+function loadShelfMode(): boolean {
+  try {
+    return localStorage.getItem(VIEW_MODE_KEY) === 'shelf'
+  } catch {
+    return false
+  }
+}
+
 /** 恢复上次使用的空间，实际是否存在由首次文库刷新校验。 */
 function loadActiveSpaceId(): number | null {
   try {
@@ -43,8 +52,7 @@ export const useLibraryStore = defineStore('library', () => {
   const collections = ref<Collection[]>([])
   const spaces = ref<Space[]>([])
   const activeSpaceId = ref<number | null>(loadActiveSpaceId())
-  // 会话内保留展示方式，阅读返回时仍停留在原视图。
-  const shelfMode = ref(false)
+  const shelfMode = ref(loadShelfMode())
   const keyword = ref('')
   let refreshSequence = 0
   let pendingForeground = 0
@@ -61,6 +69,14 @@ export const useLibraryStore = defineStore('library', () => {
       else localStorage.setItem(ACTIVE_SPACE_KEY, String(id))
     } catch {
       // 保存失败时，本次会话仍可切换空间。
+    }
+  }, { flush: 'sync' })
+
+  watch(shelfMode, (shelf) => {
+    try {
+      localStorage.setItem(VIEW_MODE_KEY, shelf ? 'shelf' : 'cards')
+    } catch {
+      // 本地存储不可用时，仍允许在本次会话中切换视图。
     }
   }, { flush: 'sync' })
 

@@ -4,6 +4,7 @@
   <div class="book-stage" :class="`is-${phase}`">
     <div
       class="book-book"
+      :class="{ mirrored: source.order === 'rtl' }"
       role="button"
       tabindex="0"
       :aria-label="t('library.openBook', { title: book.title })"
@@ -13,34 +14,42 @@
     >
       <!-- 结构与角度照搬 demos/CodePen Home CSS Animated books：硬壳封面（正面 + 内侧）、
            5 张纸页、硬壳封底、书脊。合上时封面斜 34° 压在纸页堆上，右缘露出层叠的纸页边 -->
-      <figure class="book">
+      <figure :key="book.id" class="book">
         <ul class="hardcover_front">
           <li class="cover-face">
-            <img v-if="hasCover" :src="book.coverUrl!" :alt="book.title" @error="onCoverError" />
+            <img v-if="hasCover" :src="book.coverUrl!" :alt="book.title" @error="coverFailed = true" />
             <span v-else class="cover-placeholder">{{ t('common.noCover') }}</span>
             <!-- 降级出口：减弱动效 / 无 hover 时内页永远不可见，进度改叠在封面 -->
             <span v-if="percent !== null" class="cover-progress">{{ percent }}%</span>
           </li>
-          <!-- 封面内侧：翻开后只是一块空白衬板，衬在翻过去那叠纸页背后 -->
-          <li class="cover-inside" aria-hidden="true"></li>
+          <li class="cover-inside" aria-hidden="true">
+            <span class="paper-face detail">
+              <img v-if="fallback" :src="fallback" alt="" />
+              <span v-else>{{ book.title }}</span>
+            </span>
+          </li>
         </ul>
 
-        <!-- 纸页：第 2 张就是右页（ltr 放下一页，rtl 放先读的当前页），合上时被封面压住 -->
-        <ul class="page">
+        <!-- 第 2 张留在原侧，第 3 张翻过去后朝向读者。镜像整本书时两者自然换侧。 -->
+        <ul class="page" aria-hidden="true">
           <li></li>
-          <li class="page-right">
-            <img v-if="rightUrl" :src="rightUrl" alt="" @error="onRightError" />
-            <span v-else-if="pendingRight" class="page-loading" aria-hidden="true" />
+          <li>
+            <span v-if="source.next" class="paper-face stationary">
+              <img v-if="nextUrl || fallback" :src="nextUrl || fallback" alt="" />
+              <span v-else>{{ book.title }}</span>
+            </span>
           </li>
-          <!-- 左页 = 第 3 张纸页（ltr 放当前页，rtl 放下一页）：翻开时它翻得最少、深度上离观众
-               最近，整张纸面看得全；li:4 / li:5 更大的角度扇在它外侧。它也是合上时最浅的那张，
-               角度从 -32° 单调续到 -118°，三张纸途中不会互换前后 -->
-          <li class="page-left">
-            <img v-if="leftUrl" :src="leftUrl" alt="" @error="onLeftError" />
-            <span v-else-if="pendingLeft" class="page-loading" aria-hidden="true" />
+          <!-- 第 5 张最先翻过，第 4 张紧随其后，第 3 张背面最终显示当前页。 -->
+          <li v-for="(sheet, index) in sheets" :key="index">
+            <span class="paper-face turning" :class="{ detail: !sheet.front }">
+              <img v-if="sheet.front || fallback" :src="sheet.front || fallback" alt="" />
+              <span v-else>{{ book.title }}</span>
+            </span>
+            <span class="paper-face reverse" :class="{ detail: !sheet.back }">
+              <img v-if="sheet.back || fallback" :src="sheet.back || fallback" alt="" />
+              <span v-else>{{ book.title }}</span>
+            </span>
           </li>
-          <li></li>
-          <li></li>
         </ul>
 
         <ul class="hardcover_back">
@@ -58,35 +67,12 @@
 </template>
 
 <script setup lang="ts">
-// 合集侧栏「继续阅读」的翻开书：合上是一本斜放 34° 的硬皮书（结构与角度照搬
-// demos/CodePen Home CSS Animated books），悬停时封面绕书脊扇到 -145°、右页翻到 -35°，
-// 后三张纸页 -118°/-130°/-140° 扇开，整本右移缩小一档「后退」；露出的两面按本书阅读方向排内容：
-// rtl（日漫）右先读 → 右面当前页、左面下一页；ltr（韩漫）反之。左面内容挂在扇面里
-// 深度最前的那张纸页（li:3，-118°）上，不是封面内侧；扇面比封面慢开，不会抢在封面之前摊开。
-// 设计文档：specs/20261105-合集继续阅读栏3D硬皮书设计方案.md §4.2 / §5
-// 合集侧栏「继续阅读」的翻开书：合上是一本斜放 34° 的硬皮书（结构与角度照搬
-// demos/CodePen Home CSS Animated books），悬停时封面绕书脊扇到 -145°、右页翻到 -35°，
-// 后三张纸页 -118°/-130°/-140° 扇开，整本右移缩小一档「后退」；露出的两面按本书阅读方向排内容：
-// rtl（日漫）右先读 → 右面当前页、左面下一页；ltr（韩漫）反之。左面内容挂在扇面里
-// 深度最前的那张纸页（li:3，-118°）上，不是封面内侧；扇面比封面慢开，不会抢在封面之前摊开。
-// 设计文档：specs/20261105-合集继续阅读栏3D硬皮书设计方案.md §4.2 / §5
-// 合集侧栏「继续阅读」的翻开书：合上是一本斜放 34° 的硬皮书（结构与角度照搬
-// demos/CodePen Home CSS Animated books），悬停时封面绕书脊扇到 -145°、右页翻到 -35°，
-// 后三张纸页 -118°/-130°/-140° 扇开，整本右移缩小一档「后退」；露出的两面按本书阅读方向排内容：
-// rtl（日漫）右先读 → 右面当前页、左面下一页；ltr（韩漫）反之。左面内容挂在扇面里
-// 深度最前的那张纸页（li:3，-118°）上，不是封面内侧；扇面比封面慢开，不会抢在封面之前摊开。
-// 设计文档：specs/20261105-合集继续阅读栏3D硬皮书设计方案.md §4.2 / §5
-// 合集侧栏「继续阅读」的翻开书：合上是一本斜放 34° 的硬皮书（结构与角度照搬
-// demos/CodePen Home CSS Animated books），悬停时封面绕书脊扇到 -145°、右页翻到 -35°，
-// 后三张纸页 -118°/-130°/-140° 扇开，整本右移缩小一档「后退」；露出的两面按本书阅读方向排内容：
-// rtl（日漫）右先读 → 右面当前页、左面下一页；ltr（韩漫）反之。左面内容挂在扇面里
-// 深度最前的那张纸页（li:3，-118°）上，不是封面内侧；扇面比封面慢开，不会抢在封面之前摊开。
-// 设计文档：specs/20261105-合集继续阅读栏3D硬皮书设计方案.md §4.2 / §5
-import { computed, onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue';
+// 合集侧栏硬皮书：按书籍阅读方向展开，前两页过渡到当前双页。
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import type { Book } from '../../../../shared/types';
 import { t } from '../../../shared/i18n/index';
 import { progressPercentOf } from '../../reader/model/bookProgress';
-import { getPdfPageThumb, resolvePageThumb, type PageThumb } from '../services/pageThumbnail';
+import { getPdfPageThumb, resolvePageThumb, resolvePreviousThumbs, type PageThumb } from '../services/pageThumbnail';
 import type { SideBookPhase } from '../services/sideBookTransition';
 import { useSettingsStore } from '../../settings/stores/settings';
 
@@ -95,196 +81,73 @@ const emit = defineEmits<{ open: [bookId: number] }>()
 
 const percent = computed(() => progressPercentOf(props.book))
 
-/**
- * 左右两面取图口径：CBZ / MOBI / EPUB 直给逐页图片地址，PDF 异步渲染；
- * 无进度从第 1 页起，取不到图回落封面。页序方向跟本书阅读方向，未读过的书用全局默认方向。
- */
 const settingsStore = useSettingsStore()
 const source = computed(() => resolvePageThumb(props.book, settingsStore.settings.defaultDirection))
-/**
- * 页序方向：rtl（日漫）右先读 —— 当前页在右、下一页在左；ltr（韩漫）反之。
- * 封面恒从右侧向左翻，所以两种方向下动画不用镜像，只换两面内容。
- */
-const pageOrder = computed(() => source.value.order)
-/** 左页：ltr 放先读的当前页，rtl 放后读的下一页 */
-const leftSource = computed(() => (pageOrder.value === 'rtl' ? source.value.next : source.value.current))
-/** 右页：rtl 放先读的当前页 */
-const rightSource = computed(() => (pageOrder.value === 'rtl' ? source.value.current : source.value.next))
-
-/** 异步页源：只有 PDF 需要离屏渲染；CBZ / MOBI / EPUB / 回落封面都是同步地址 */
-const asyncLeft = ref<string | null>(null)
-const asyncRight = ref<string | null>(null)
-/** 左页取图失败 */
-const leftFailed = ref(false)
-/** 右页取图失败 */
-const rightFailed = ref(false)
-/** 封面也失败 → 落纸色占位，避免 error 循环 */
 const coverFailed = ref(false)
-
-/** 主面在左（ltr）：主面 = 先读到的那一页，取不到图时回落封面，辅面留白 */
-const primaryOnLeft = computed(() => pageOrder.value === 'ltr')
-
-/** 是否属于需要异步取图的页源（拿图前先铺纸色底纹，避免闪「无封面」） */
-function isAsyncThumb(s: PageThumb | null): boolean {
-  return s?.kind === 'pdf'
-}
-
-/** 发起单面取图：失败由 watch 统一置失败态 */
-function loadAsyncThumb(s: PageThumb | null): Promise<string> | null {
-  if (s?.kind === 'pdf') return getPdfPageThumb(s.bookId, s.page)
-  return null
-}
-
-/** 封面可用：封面图缺失或加载失败后不再重试 */
 const hasCover = computed(() => Boolean(props.book.coverUrl) && !coverFailed.value)
+const currentUrl = ref<string>()
+const nextUrl = ref<string>()
+const earlierUrl = ref<string>()
+const previousUrl = ref<string>()
+const fallback = computed(() => (hasCover.value ? props.book.coverUrl : null)
+  ?? currentUrl.value ?? nextUrl.value ?? previousUrl.value ?? earlierUrl.value)
 
-/** 异步取图中：先铺纸色底纹，避免闪「无封面」 */
-const pendingLeft = computed(
-  () => !leftFailed.value && isAsyncThumb(leftSource.value) && asyncLeft.value === null
-)
-const pendingRight = computed(
-  () => !rightFailed.value && isAsyncThumb(rightSource.value) && asyncRight.value === null
-)
+// 纸张按从底到顶排列，最后翻过的那张先露出近页细节，再露出当前页。
+const sheets = computed(() => [
+  { front: previousUrl.value, back: currentUrl.value },
+  { front: previousUrl.value, back: previousUrl.value },
+  { front: earlierUrl.value, back: earlierUrl.value },
+])
 
-/** 单面图片地址：先读面取图失败才回落封面，后读面（辅面）直接留白 */
-function urlOf(
-  s: PageThumb | null,
-  failed: boolean,
-  isPrimary: boolean,
-  asyncUrl: string | null,
-  fallbackCover: string | null | undefined
-): string | null {
-  if (failed) {
-    if (!isPrimary) return null
-    return coverFailed.value ? null : (fallbackCover ?? null)
+// 与侧栏和动画的媒体查询一致，不可展开时只显示封面。
+const media = window.matchMedia('(width > 860px) and (hover: hover) and (prefers-reduced-motion: no-preference)')
+const canExpand = ref(media.matches)
+function updateVisibility() {
+  canExpand.value = media.matches
+}
+media.addEventListener('change', updateVisibility)
+onBeforeUnmount(() => media.removeEventListener('change', updateVisibility))
+
+/** 在替换纸面前确认图片能解码，协议缺图或 PDF 渲染失败时保留衬底。 */
+async function decodeThumb(thumb: PageThumb | null): Promise<string | undefined> {
+  if (!thumb) return
+  try {
+    const url = thumb.kind === 'pdf' ? await getPdfPageThumb(thumb.bookId, thumb.page) : thumb.url
+    if (!url) return
+    const image = new Image()
+    image.src = url
+    await image.decode()
+    return url
+  } catch {
+    return undefined
   }
-  if (!s) return null
-  if (s.kind === 'image') return s.url
-  if (s.kind === 'cover') return s.url
-  return asyncUrl
 }
 
-/** 左页图片地址 */
-const leftUrl = computed<string | null>(() =>
-  urlOf(
-    leftSource.value,
-    leftFailed.value,
-    primaryOnLeft.value,
-    asyncLeft.value,
-    props.book.coverUrl
-  )
-)
+watch(() => props.book.coverUrl, () => { coverFailed.value = false })
 
-/** 右页图片地址 */
-const rightUrl = computed<string | null>(() =>
-  urlOf(
-    rightSource.value,
-    rightFailed.value,
-    !primaryOnLeft.value,
-    asyncRight.value,
-    props.book.coverUrl
-  )
-)
-
-/** 单面失败：主面先回落封面，封面也失败则留白；辅面直接留白 */
-function markFailed(failed: Ref<boolean>, isPrimary: boolean): void {
-  if (!isPrimary) {
-    failed.value = true
-    return
-  }
-  if (failed.value) coverFailed.value = true
-  else failed.value = true
-}
-
-function onLeftError(): void {
-  markFailed(leftFailed, primaryOnLeft.value)
-}
-
-function onRightError(): void {
-  markFailed(rightFailed, !primaryOnLeft.value)
-}
-
-function onCoverError(): void {
-  coverFailed.value = true
-}
-
-/** 侧栏在 ≤860px 被父级 display: none 隐藏，此时不发起 PDF 解析 */
-function shouldRenderThumb(): boolean {
-  return typeof window === 'undefined' || window.innerWidth > 860
-}
-
-/** 跟随窗口断点：侧栏从隐藏变可见时才重新取图，避免窄窗口白跑 pdf.js */
-const sideVisible = ref(shouldRenderThumb())
-
-function onWindowResize(): void {
-  sideVisible.value = shouldRenderThumb()
-}
-
-onMounted(() => {
-  window.addEventListener('resize', onWindowResize)
-})
-
-/** 单页取图标识：格式 / 页码 / 封面归属任一变化都要重新取图 */
-function sourceKey(s: PageThumb | null): string {
-  if (!s) return '-'
-  if (s.kind === 'image') return `image:${s.url}`
-  if (s.kind === 'pdf') return `pdf:${s.bookId}:${s.page}`
-  return `cover:${props.book.id}`
-}
-
-/** 左右两面都进 key：切书或翻页后任一变化都要重新取图并重置失败态 */
-const loadKey = computed(() => {
-  if (!sideVisible.value) return 'hidden'
-  return `${sourceKey(leftSource.value)}|${sourceKey(rightSource.value)}`
-})
-
-let loadToken = 0
-let disposed = false
-
+// 同一本书的元数据刷新时不重绘。切书、隐藏、切换方向或卸载后停止后续任务。
 watch(
-  loadKey,
-  async () => {
-    asyncLeft.value = null
-    asyncRight.value = null
-    leftFailed.value = false
-    rightFailed.value = false
-    coverFailed.value = false
-    if (!sideVisible.value) return
-    const token = ++loadToken
+  [canExpand, () => props.book.id, () => props.book.format, () => props.book.totalPages,
+    () => props.book.progress?.page, () => source.value.order],
+  async ([visible], _, onCleanup) => {
+    let cancelled = false
+    onCleanup(() => { cancelled = true })
+    currentUrl.value = nextUrl.value = earlierUrl.value = previousUrl.value = undefined
+    if (!visible) return
 
-    const leftTask = loadAsyncThumb(leftSource.value)
-    if (leftTask) {
-      try {
-        const url = await leftTask
-        // 切书 / 卸载后迟到的结果直接丢弃
-        if (disposed || token !== loadToken) return
-        asyncLeft.value = url
-      } catch {
-        if (disposed || token !== loadToken) return
-        leftFailed.value = true
-      }
-    }
-
-    const rightTask = loadAsyncThumb(rightSource.value)
-    if (rightTask) {
-      try {
-        const url = await rightTask
-        if (disposed || token !== loadToken) return
-        asyncRight.value = url
-      } catch {
-        if (disposed || token !== loadToken) return
-        rightFailed.value = true
-      }
+    const { current, next } = source.value
+    const [earlier, previous] = resolvePreviousThumbs(props.book)
+    // 主双页优先，依次渲染以限制 PDF 解码峰值。
+    for (const [thumb, target] of [
+      [current, currentUrl], [next, nextUrl], [earlier, earlierUrl], [previous, previousUrl],
+    ] as const) {
+      const url = await decodeThumb(thumb)
+      if (cancelled) return
+      target.value = url
     }
   },
   { immediate: true }
 )
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', onWindowResize)
-  disposed = true
-  loadToken++
-})
 </script>
 
 <style scoped>
@@ -337,7 +200,7 @@ onBeforeUnmount(() => {
 
 /* ===== 底色与厚度面：整段照搬 demo ===== */
 /* 封面正面吃 backface-visibility: hidden，背面朝观众时自动隐身；封面内侧同理，
-   所以合上时看不到内页，翻开后它转成朝观众的那块空白衬板 */
+   所以合上时看不到内页，翻开后它转成朝观众的衬板 */
 .hardcover_front li:first-child { background-color: #eee; backface-visibility: hidden; }
 .hardcover_front li:last-child { background: #fffbec; backface-visibility: hidden; }
 .hardcover_back li:first-child { background: #fffbec; }
@@ -582,19 +445,31 @@ onBeforeUnmount(() => {
   object-fit: cover;
 }
 
-/* —— 封面内侧 = 翻开后衬在左页背后的空白硬板。板面本身转了 180°，加封面 -145° 后净角只剩 35°，
-      仍朝向观众，所以这里**不能**再加 scaleX(-1) —— */
-.cover-inside {
-  background: #fffbec;
-  /* 顺时针转 180°：元素右侧的圆角落在屏幕左侧，正好是左页的外切口 */
-  border-radius: 0 4px 4px 0;
+/* 整体镜像让书脊、转轴与横移同步换侧，再单独还原图文方向。 */
+.book-book.mirrored,
+.mirrored .cover-face > *,
+.mirrored .paper-face {
+  scale: -1 1;
 }
 
-/* —— 两面内容：铺满整张纸、等比缩放（漫画页是整页图，contain 才能完整入框）。
-      右页得先压住：合上时 li:2 比封面宽，会在封面右侧露出约 10px，翻开后再淡入；
-      左页在 li:3 上，图在纸的背面，合上态被纸面自己挡着 —— */
-.page-right img,
-.page-left img {
+.cover-inside { border-radius: 0 4px 4px 0; }
+.cover-inside .paper-face { opacity: 0.55; }
+
+/* 正反两面直接贴在保留 3D 的纸上，绕过 90° 时自然交替，不用计时切图。 */
+.paper-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  backface-visibility: hidden;
+  transform: translateZ(0.5px);
+  background: repeating-linear-gradient(#faf7ef 0 7px, #eee9db 7px 8px);
+  color: #705e4c;
+  font-size: 12px;
+}
+.paper-face span { padding: 12px; overflow-wrap: anywhere; }
+.paper-face img {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -602,21 +477,19 @@ onBeforeUnmount(() => {
   object-fit: contain;
   background: #f7f4ec;
 }
-
-.page-right img {
-  opacity: 0;
-  transition: opacity 0.18s ease;
+.reverse { transform: rotateY(180deg) translateZ(0.5px); }
+.detail img,
+.page li:nth-child(3) .turning img {
+  object-fit: cover;
+  scale: 1.45;
+  transform-origin: 25% 30%;
 }
-
-/* 左页那张纸翻到 -118°，看到的是它的**背面**：直接铺图会左右镜像（漫画页字是反的）。
-   给图再绕自身竖轴转 180°，镜像抵消；translateZ 微推 0.5px，图就落在纸背面那一侧 ——
-   纸页没转过 90° 时正面朝人，图被纸面整个挡在后面（不需要再加任何 opacity 门控）；
-   转过 90° 图才露出来。backface-visibility 兜的是接近 90° 时那 1px 侧边（实测 -85° 会从
-   纸缘漏出一道红线，加上就没了）。图与纸共用同一个 3D 上下文，中间不能插不带
-   preserve-3d 的包裹元素，否则图会被压平到纸面上、在 -75° 附近反着露出来 —— */
-.page-left img {
-  transform: rotateY(180deg) translateZ(0.5px);
-  backface-visibility: hidden;
+.page li:nth-child(4) .detail img { transform-origin: 80% 75%; }
+.page li:nth-child(5) .detail img { transform-origin: 20% 85%; }
+.stationary, .turning {
+  opacity: 0;
+  /* 封面合拢耗时 0.8 秒，等它盖住正文后再淡出切边，避免翻回时露出空纸。 */
+  transition: opacity 0.16s ease 0.56s;
 }
 
 .cover-placeholder {
@@ -649,15 +522,6 @@ onBeforeUnmount(() => {
   font-size: 9px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
-}
-
-/* PDF 渲染中：纸色斜纹底，避免出现闪烁骨架块 */
-.page-loading {
-  position: absolute;
-  inset: 0;
-  background:
-    repeating-linear-gradient(to bottom, rgba(20, 18, 14, 0.03) 0 6px, transparent 6px 12px),
-    #faf7ef;
 }
 
 /* 书名：底部留白为页缘让位 */
@@ -705,14 +569,11 @@ onBeforeUnmount(() => {
     opacity: 0;
   }
 
-  /* 右页内容跟着翻开动作走：起步就给（微量延迟避开合上态），纸页转到哪内容就在哪 */
-  .book-stage:is(:hover, :focus-within) .page-right img {
+  /* 合上时较宽的纸张会露出切边，起翻后再显图。 */
+  .book-stage:is(:hover, :focus-within) :is(.stationary, .turning) {
     opacity: 1;
-    transition-delay: 0.05s;
+    transition: opacity 0.12s ease 0.05s;
   }
-
-  /* 左页内容不加任何时间门控：图在纸的背面、比纸面退 0.5px，纸还没转过 90° 时被纸自己挡着，
-     转过 90° 才露出来 —— 出现在哪一刻由几何决定，与翻转同步，没有“延迟显形”这回事 —— */
 }
 
 /* —— 换书过渡：closing 淡出，entering 上浮入场 —— */
@@ -740,7 +601,7 @@ onBeforeUnmount(() => {
   .hardcover_back,
   .book_spine,
   .page > li,
-  .page-right img {
+  .stationary, .turning {
     transition: none;
   }
 

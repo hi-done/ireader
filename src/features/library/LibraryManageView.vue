@@ -1,7 +1,7 @@
 <template>
   <div class="manage-view">
     <header class="page-head">
-      <button class="ghost" @click="router.push('/settings')">{{ t('common.back') }}</button>
+      <button class="ghost" @click="router.push(route.query.from === 'library' ? '/' : '/settings')">{{ t('common.back') }}</button>
       <h1>{{ t('manage.title') }}</h1>
       <div class="manage-switch" role="group" :aria-label="t('manage.title')">
         <button type="button" :aria-pressed="showSpaces" @click="showSpaces = true">{{ t('space.manage') }}</button>
@@ -172,7 +172,7 @@
 // 漫画批量管理页：列表（封面 / 名称 / 所属位置 / 导入时间）+ 位置与关键字筛选 + 批量删除
 // 对应设计文档 specs/漫画批量管理设计方案-20261025.md §8.3 / §9
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import type { Book } from '../../../shared/types';
 import { useLibraryStore } from './stores/library';
 import { IpcError } from '../../shared/ipc/ipc';
@@ -186,6 +186,7 @@ import BatchRemoveDialog from './components/BatchRemoveDialog.vue';
 import { t, tp } from '../../shared/i18n/index';
 import { localizeError } from '../../shared/i18n/errors';
 
+const route = useRoute()
 const router = useRouter()
 const library = useLibraryStore()
 

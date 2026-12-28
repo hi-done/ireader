@@ -55,3 +55,25 @@ describe('恢复上次选中的空间', () => {
     expect(useLibraryStore(createPinia()).activeSpaceId).toBeNull()
   })
 })
+
+describe('恢复文库展示方式', () => {
+  it('默认使用卡片，切换到杂志架或切回卡片后重启均保留选择', () => {
+    const library = useLibraryStore(createPinia())
+    expect(library.shelfMode).toBe(false)
+
+    library.shelfMode = true
+    const restored = useLibraryStore(createPinia())
+    expect(restored.shelfMode).toBe(true)
+
+    restored.shelfMode = false
+    expect(useLibraryStore(createPinia()).shelfMode).toBe(false)
+  })
+
+  it('本地存储不可用时默认使用卡片，仍可切换到杂志架', () => {
+    vi.stubGlobal('localStorage', undefined)
+    const library = useLibraryStore(createPinia())
+    expect(library.shelfMode).toBe(false)
+    library.shelfMode = true
+    expect(library.shelfMode).toBe(true)
+  })
+})

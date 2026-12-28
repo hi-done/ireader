@@ -8,7 +8,6 @@ import type { MessageKey } from './zh-CN';
 export const en = {
   'space.title': 'Spaces',
   'space.all': 'All files',
-  'space.collapse': 'Collapse',
   'space.manage': 'Manage spaces',
   'space.mangaRemoval': 'Delete comics',
   'space.add': 'New space',

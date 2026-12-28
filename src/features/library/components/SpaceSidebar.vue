@@ -2,11 +2,12 @@
   <aside id="library-spaces" class="space-sidebar" :aria-label="t('space.title')">
     <header>
       <h2>{{ t('space.title') }}</h2>
-      <button type="button" class="collapse" :aria-label="t('space.collapse')" :title="t('space.collapse')" @click="$emit('close')">
-        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
-          <path d="m12 5-5 5 5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </button>
+      <RouterLink
+        class="space-manage-link" :to="{ name: 'manage', query: { from: 'library' } }"
+        :aria-label="t('space.manage')" :title="t('space.manage')"
+      >
+        <span aria-hidden="true">···</span>
+      </RouterLink>
     </header>
     <nav :aria-label="t('space.title')">
       <button type="button" :aria-current="activeId === null" :title="t('space.all')" @click="$emit('select', null)">
@@ -30,7 +31,7 @@ import type { Space } from '../../../../shared/types'
 import { t } from '../../../shared/i18n/index'
 
 defineProps<{ spaces: Space[]; activeId: number | null }>()
-defineEmits<{ close: []; select: [id: number | null] }>()
+defineEmits<{ select: [id: number | null] }>()
 </script>
 
 <style scoped>
@@ -59,13 +60,20 @@ header {
   margin-bottom: 10px;
 }
 h2 { font-size: .9rem; margin: 0; }
-.collapse {
+.space-manage-link {
   display: grid; place-items: center;
-  flex: none; width: 30px; height: 30px; padding: 0;
-  border: 1px solid var(--toolbar-line); border-radius: 10px;
-  background: var(--toolbar-control); color: var(--toolbar-secondary, var(--text-muted));
+  flex: none; width: 36px; height: 36px;
+  border-radius: 10px;
+  color: var(--toolbar-secondary, var(--text-secondary));
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
-.collapse svg { width: 16px; height: 16px; }
+.space-manage-link:hover {
+  background: var(--toolbar-tint);
+  color: var(--toolbar-accent);
+}
 nav { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 2px; overflow: auto; }
 nav button {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -80,7 +88,7 @@ nav button span:first-child {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.collapse:hover:not(:disabled), nav button:hover:not(:disabled) {
+nav button:hover:not(:disabled) {
   background: var(--toolbar-tint);
   border-color: var(--toolbar-line);
   color: var(--toolbar-accent);
@@ -91,6 +99,6 @@ nav button[aria-current="true"], nav button[aria-current="true"]:hover:not(:disa
   color: var(--toolbar-accent);
   font-weight: 650;
 }
-.collapse:focus-visible, nav button:focus-visible { outline-color: var(--toolbar-accent); outline-offset: -2px; }
+.space-manage-link:focus-visible, nav button:focus-visible { outline-color: var(--toolbar-accent); outline-offset: -2px; }
 .selected-mark { width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
 </style>
