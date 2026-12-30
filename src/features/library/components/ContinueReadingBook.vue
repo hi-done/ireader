@@ -12,7 +12,7 @@
       @keydown.enter.prevent="emit('open', book.id)"
       @keydown.space.prevent="emit('open', book.id)"
     >
-      <!-- 结构与角度照搬 demos/CodePen Home CSS Animated books：硬壳封面（正面 + 内侧）、
+      <!-- 结构参考 demos/CodePen Home CSS Animated books：硬壳封面（正面 + 内侧）、
            5 张纸页、硬壳封底、书脊。合上时封面斜 34° 压在纸页堆上，右缘露出层叠的纸页边 -->
       <figure :key="book.id" class="book">
         <ul class="hardcover_front">
@@ -232,9 +232,9 @@ watch(
   border-radius: 0 4px 4px 0;
 }
 
-/* ===== 合上：封面 34°、封底 15°、纸页 28~36°，原样照搬 demo ===== */
+/* 合上时封底比最外侧纸页少倾斜 2°，让书口只露出一条窄边。 */
 .hardcover_front { transform: rotateY(-34deg) translateZ(7px); z-index: 100; }
-.hardcover_back { transform: rotateY(-15deg) translateZ(-7px); }
+.hardcover_back { transform: rotateY(-26deg) translateZ(-7px); }
 .page li:nth-child(1) { transform: rotateY(-28deg); }
 .page li:nth-child(2) { transform: rotateY(-30deg); }
 .page li:nth-child(3) { transform: rotateY(-32deg); }
@@ -538,7 +538,7 @@ watch(
 }
 
 /* —— 翻开：照搬 demo —— 封面绕左下角扇到 -145°、右页 -30°/-35°、后三张纸页
-      -118°/-130°/-140° 扇成左页（比封面慢，先荡封面再开扇面），封底保持合上时的 -15° 不动。
+      -118°/-130°/-140° 扇成左页（比封面慢，先荡封面再开扇面），封底摊到 -15°。
       整本右移 53px 并缩到 0.9：半开姿态左到封面内板 113px、右到封底 133px，展宽 246px，
       视觉中心比书体中心偏左 59px，右移 59 × 0.9 ≈ 53 才在侧栏里居中；缩完 222px 宽、左右各留 19px —— */
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -550,6 +550,10 @@ watch(
 
   .book-stage:is(:hover, :focus-within) .hardcover_front {
     transform: rotateY(-145deg) translateZ(0);
+  }
+
+  .book-stage:is(:hover, :focus-within) .hardcover_back {
+    transform: rotateY(-15deg) translateZ(-7px);
   }
 
   /* 右页：demo 是 -30° / -35°，只比合上时多翻几度，半开的书口才立得住 */

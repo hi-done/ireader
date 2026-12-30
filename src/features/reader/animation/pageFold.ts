@@ -47,7 +47,7 @@ export function playPageFold(options: BookFlipOptions): PageCurlHandle {
 
     ctx.clearRect(0, 0, w, h)
     if (to) ctx.drawImage(to, 0, 0, w, h)
-    // EPUB 只有起点快照，落页前逐渐露出下方已经排版好的实时页面。
+    // 缺少终点快照时，落页前逐渐露出下方已经排版好的实时页面。
     const fade = Math.min(1, (1 - progress) * 5)
     const stationary = new Path2D(folded)
     stationary.rect(0, 0, w, h)
