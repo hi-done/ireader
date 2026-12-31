@@ -141,6 +141,58 @@ const MIGRATIONS: Array<(db: Database.Database) => void> = [
     CREATE INDEX idx_collections_space_id ON collections(space_id);
     CREATE INDEX idx_books_space_id ON books(space_id);
   `),
+  // v9: 个人日记、会话和可撤销的来源
+  db => db.exec(`
+    CREATE TABLE journal_sessions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      title TEXT NOT NULL DEFAULT '新对话',
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE journal_records (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      stable_id TEXT NOT NULL UNIQUE DEFAULT (lower(hex(randomblob(16)))),
+      recorded_day TEXT NOT NULL,
+      session_id INTEGER REFERENCES journal_sessions(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK(kind IN ('entry','user','assistant')),
+      day TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL,
+      rev INTEGER NOT NULL DEFAULT 1,
+      allowed INTEGER NOT NULL DEFAULT 1 CHECK(allowed IN (0,1)),
+      turn_key TEXT, state TEXT NOT NULL DEFAULT 'saved',
+      created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      CHECK((kind='entry' AND session_id IS NULL AND turn_key IS NULL)
+         OR (kind<>'entry' AND session_id IS NOT NULL AND turn_key IS NOT NULL)),
+      UNIQUE(turn_key,kind)
+    );
+    CREATE INDEX journal_day ON journal_records(kind,day,id);
+    CREATE INDEX journal_thread ON journal_records(session_id,id);
+    CREATE TABLE journal_memories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      turn_id INTEGER NOT NULL REFERENCES journal_records(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK(kind IN ('summary','open','fact')),
+      body TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft',
+      rev INTEGER NOT NULL DEFAULT 1, updated_at INTEGER NOT NULL,
+      UNIQUE(turn_id,kind)
+    );
+    CREATE TABLE journal_sources (
+      record_id INTEGER NOT NULL REFERENCES journal_records(id) ON DELETE CASCADE,
+      source_rev INTEGER NOT NULL,
+      memory_id INTEGER REFERENCES journal_memories(id) ON DELETE CASCADE,
+      answer_id INTEGER REFERENCES journal_records(id) ON DELETE CASCADE,
+      cited INTEGER NOT NULL DEFAULT 0,
+      CHECK((memory_id IS NULL) <> (answer_id IS NULL))
+    );
+    CREATE INDEX journal_origin ON journal_sources(record_id,source_rev);
+    CREATE UNIQUE INDEX journal_mem_src ON journal_sources(memory_id,record_id);
+    CREATE UNIQUE INDEX journal_ans_src ON journal_sources(answer_id,record_id);
+    CREATE TABLE journal_context (
+      turn_id INTEGER NOT NULL REFERENCES journal_records(id) ON DELETE CASCADE,
+      memory_id INTEGER REFERENCES journal_memories(id) ON DELETE CASCADE,
+      answer_id INTEGER REFERENCES journal_records(id) ON DELETE CASCADE,
+      CHECK((memory_id IS NULL) <> (answer_id IS NULL))
+    );
+    CREATE INDEX journal_context_memory ON journal_context(memory_id);
+    CREATE INDEX journal_context_answer ON journal_context(answer_id);
+  `),
 ]
 
 /** 识别旧版写低版本号后遗留的完整 v8 结构。 */

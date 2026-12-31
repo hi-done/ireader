@@ -13,6 +13,8 @@ import { t,type MessageKey } from './index';
 
 /** ErrorCode → 词典键；新增 code 时此表在编译期提示补齐 */
 const ERROR_KEYS: Record<ErrorCode, MessageKey> = {
+  JOURNAL_CONFLICT: 'journal.conflict',
+  JOURNAL_PREVIEW_EXPIRED: 'journal.expired',
   FILE_NOT_FOUND: 'error.FILE_NOT_FOUND',
   PDF_INVALID: 'error.PDF_INVALID',
   PDF_ENCRYPTED: 'error.PDF_ENCRYPTED',

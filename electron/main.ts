@@ -106,7 +106,7 @@ app.on('activate', () => {
   }
 })
 
-app.on('before-quit', () => {
+app.on('will-quit', () => {
   info('app quit')
   closeDatabase()
 })

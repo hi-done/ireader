@@ -1,3 +1,4 @@
+import { registerJournalHandlers } from './journalHandlers'
 import type { BrowserWindow } from 'electron'
 import { registerAiHandlers } from './aiHandlers'
 import { registerDialogHandlers } from './dialogHandlers'
@@ -12,6 +13,7 @@ export function registerIpcHandlers(getWin: () => BrowserWindow | null): void {
   registerDialogHandlers(getWin)
   registerLibraryHandlers(getWin)
   registerSettingsHandlers()
+  registerJournalHandlers()
   registerAiHandlers()
   registerStatsHandlers()
   registerUpdaterHandlers()

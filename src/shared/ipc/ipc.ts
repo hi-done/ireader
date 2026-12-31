@@ -30,6 +30,22 @@ function api() {
 }
 
 export const ipc = {
+  journal: {
+    listEntries: (p: Parameters<typeof window.ireader.journal.listEntries>[0]) => unwrap(api().journal.listEntries(p)),
+    getRecord: (p: Parameters<typeof window.ireader.journal.getRecord>[0]) => unwrap(api().journal.getRecord(p)),
+    saveEntry: (p: Parameters<typeof window.ireader.journal.saveEntry>[0]) => unwrap(api().journal.saveEntry(p)),
+    createSession: (p: Parameters<typeof window.ireader.journal.createSession>[0]) => unwrap(api().journal.createSession(p)),
+    listSessions: (p: Parameters<typeof window.ireader.journal.listSessions>[0]) => unwrap(api().journal.listSessions(p)),
+    getThread: (p: Parameters<typeof window.ireader.journal.getThread>[0]) => unwrap(api().journal.getThread(p)),
+    listMemories: (p: Parameters<typeof window.ireader.journal.listMemories>[0]) => unwrap(api().journal.listMemories(p)),
+    editMemory: (p: Parameters<typeof window.ireader.journal.editMemory>[0]) => unwrap(api().journal.editMemory(p)),
+    impact: (p: Parameters<typeof window.ireader.journal.impact>[0]) => unwrap(api().journal.impact(p)),
+    remove: (p: Parameters<typeof window.ireader.journal.remove>[0]) => unwrap(api().journal.remove(p)),
+    setAllowed: (p: Parameters<typeof window.ireader.journal.setAllowed>[0]) => unwrap(api().journal.setAllowed(p)),
+    prepare: (p: Parameters<typeof window.ireader.journal.prepare>[0]) => unwrap(api().journal.prepare(p)),
+    confirm: (p: Parameters<typeof window.ireader.journal.confirm>[0]) => unwrap(api().journal.confirm(p)),
+    cancel: (p: Parameters<typeof window.ireader.journal.cancel>[0]) => unwrap(api().journal.cancel(p)),
+  },
   dialog: {
     pickBookFiles: () => unwrap(api().dialog.pickBookFiles()),
     pickFolder: () => unwrap(api().dialog.pickFolder()),

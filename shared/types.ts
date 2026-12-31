@@ -149,7 +149,58 @@ export const DEFAULT_SETTINGS: Settings = {
   ai: { enabled: false, targetLang: 'zh-CN', activeProviderId: null, providers: [] },
 }
 
+/** 个人日记原文与会话消息，日期按记录时本地日历保存。 */
+export interface JournalRecord {
+  id: number
+  rev: number
+  kind: 'entry' | 'user' | 'assistant'
+  title: string
+  body: string
+  day: string
+  allowed: number
+  state: string
+  sessionId: number | null
+  sources: number[]
+}
+export type JournalEntryInput = Pick<JournalRecord, 'day' | 'title' | 'body'> & { id?: number; rev?: number }
+export interface JournalMemory {
+  id: number
+  rev: number
+  kind: 'summary' | 'open' | 'fact'
+  status: string
+  day: string
+  sessionId: number
+  body: string
+  sources: number[]
+}
+export interface JournalSession { id: number; title: string }
+export interface JournalFilter { sourcesOnly?: boolean; search?: string; day?: string; offset?: number; sessionId?: number }
+export interface JournalQuestion {
+  sessionId: number
+  text: string
+  providerId: number
+  selectedIds: number[]
+  excludedIds: number[]
+  narrowFrom?: string
+  turnId?: number
+  mode: 'ask' | 'retry' | 'summarize'
+}
+export interface JournalTarget { kind: 'entry' | 'session' | 'memory'; id: number; rev?: number }
+export interface JournalImpact { memories: number; answers: number; sources: number[]; token: string }
+/** 预览只含可展示的材料，密钥仅在主进程内使用。 */
+export interface JournalPreview {
+  previewId: string
+  expiresAt: number
+  endpoint: string
+  model: string
+  protocol: AiProtocol
+  prompt: string
+  snippets: { ref: string; text: string; sourceIds: number[]; memoryId?: number; answerId?: number }[]
+}
+
 export type ErrorCode =
+  | 'JOURNAL_CONFLICT'
+  | 'JOURNAL_PREVIEW_EXPIRED'
   | 'FILE_NOT_FOUND'
   | 'PDF_INVALID'
   | 'PDF_ENCRYPTED'

@@ -12,6 +12,22 @@ function invoke<C extends IpcChannel>(channel: C, ...args: IpcArgs<C>): Promise<
 const ireaderApi = {
   /** 宿主平台（darwin/win32…）：渲染层据此为无标题栏窗口做红绿灯避让 */
   platform: process.platform,
+  journal: {
+    listEntries: (p: IpcArgs<'journal:listEntries'>[0]) => invoke('journal:listEntries', p),
+    getRecord: (p: IpcArgs<'journal:getRecord'>[0]) => invoke('journal:getRecord', p),
+    saveEntry: (p: IpcArgs<'journal:saveEntry'>[0]) => invoke('journal:saveEntry', p),
+    createSession: (p: IpcArgs<'journal:createSession'>[0]) => invoke('journal:createSession', p),
+    listSessions: (p: IpcArgs<'journal:listSessions'>[0]) => invoke('journal:listSessions', p),
+    getThread: (p: IpcArgs<'journal:getThread'>[0]) => invoke('journal:getThread', p),
+    listMemories: (p: IpcArgs<'journal:listMemories'>[0]) => invoke('journal:listMemories', p),
+    editMemory: (p: IpcArgs<'journal:editMemory'>[0]) => invoke('journal:editMemory', p),
+    impact: (p: IpcArgs<'journal:impact'>[0]) => invoke('journal:impact', p),
+    remove: (p: IpcArgs<'journal:remove'>[0]) => invoke('journal:remove', p),
+    setAllowed: (p: IpcArgs<'journal:setAllowed'>[0]) => invoke('journal:setAllowed', p),
+    prepare: (p: IpcArgs<'journal:prepare'>[0]) => invoke('journal:prepare', p),
+    confirm: (p: IpcArgs<'journal:confirm'>[0]) => invoke('journal:confirm', p),
+    cancel: (p: IpcArgs<'journal:cancel'>[0]) => invoke('journal:cancel', p),
+  },
   dialog: {
     pickBookFiles: (): Promise<Result<string[] | null>> =>
       invoke('dialog:pickBookFiles'),

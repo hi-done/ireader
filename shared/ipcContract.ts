@@ -3,7 +3,23 @@ import type { AiProviderConfig, AiTestResult, AiTranslatePayload, AiTranslateRes
 /** Invoke channels shared by the main process and preload bridge. */
 import type { Space, SpaceAssignment, SpaceBatchAssignment } from './types'
 
+import type { JournalFilter, JournalRecord, JournalEntryInput, JournalSession, JournalMemory, JournalTarget, JournalImpact, JournalQuestion, JournalPreview } from './types'
+
 export interface IpcContract {
+  'journal:listEntries': { args: [payload: JournalFilter]; result: JournalRecord[] }
+  'journal:getRecord': { args: [payload: number]; result: JournalRecord }
+  'journal:saveEntry': { args: [payload: JournalEntryInput]; result: JournalRecord }
+  'journal:createSession': { args: [payload: void]; result: JournalSession }
+  'journal:listSessions': { args: [payload: JournalFilter]; result: JournalSession[] }
+  'journal:getThread': { args: [payload: JournalFilter]; result: JournalRecord[] }
+  'journal:listMemories': { args: [payload: JournalFilter]; result: JournalMemory[] }
+  'journal:editMemory': { args: [payload: { id: number; rev: number; body: string }]; result: void }
+  'journal:impact': { args: [payload: JournalTarget]; result: JournalImpact }
+  'journal:remove': { args: [payload: JournalTarget & { token: string }]; result: void }
+  'journal:setAllowed': { args: [payload: { id: number; rev: number; allowed: boolean }]; result: void }
+  'journal:prepare': { args: [payload: JournalQuestion]; result: JournalPreview }
+  'journal:confirm': { args: [payload: string]; result: void }
+  'journal:cancel': { args: [payload: string]; result: void }
   'space:list': { args: []; result: Space[] }
   'space:create': { args: [payload: { title: string }]; result: Space }
   'space:rename': { args: [payload: { id: number; title: string }]; result: Space }

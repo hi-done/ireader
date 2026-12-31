@@ -5,6 +5,7 @@ import { isFullscreenOutsideReader } from '../shared/platform/fullscreenRoute';
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
+    { path: '/journal', name: 'journal', component: () => import('../features/journal/JournalView.vue') },
     {
       path: '/',
       name: 'library',

@@ -90,6 +90,12 @@
           {{ t('library.newCollection') }}
         </button>
         <ImportMenu ghost @files="onImportFiles" @folder="onImportFolder" />
+        <RouterLink class="settings-link" to="/journal" :aria-label="t('journal.title')" :title="t('journal.title')">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+            <rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 3v18M11 8h6m-6 4h4"/>
+          </svg>
+          <span>{{ t('journal.title') }}</span>
+        </RouterLink>
         <RouterLink class="settings-link" to="/settings" :aria-label="t('library.settings')" :title="t('library.settings')">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
             <path d="M12 3.5 14 5l2.5-.3 1 2.3 2.3 1-.3 2.5 1.5 1.5-1.5 2 .3 2.5-2.3 1-1 2.3-2.5-.3-2 1.5-2-1.5-2.5.3-1-2.3-2.3-1 .3-2.5-1.5-2 1.5-1.5-.3-2.5 2.3-1 1-2.3L10 5z" stroke="currentColor" stroke-width="1.45" stroke-linejoin="round" />
